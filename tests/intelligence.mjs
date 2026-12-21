@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {intelligence} from '../public/intelligence.js';
+const root={innerHTML:'',querySelectorAll:()=>[]};
+const handlers={},requests=[];
+globalThis.document={addEventListener:(e,f)=>handlers[e]=f,getElementById:id=>id==='intel-root'?root:null,querySelectorAll:()=>[]};
+const report={asof:'2026-12-21T20:00:00Z',totals:{inventory:510,original:386,resolved:229,reviewed:386,firms:1058,fit:727,phone:978,email:738,fit_paired:558,ready:0},pipeline:{},mix:{headcount:455},workers:[{label:'Accounts',jobname:'finance',active:true}],results:[{company_number:'007',legal_name:'<alert>',reasons:['headcount'],has_phone:true,has_email:false,evidence:[{source:'javascript:bad'}],people:[{name:'<officer>'}]}],hits:157};
+const db={rpc:async (name,args)=>{assert.equal(name,'aurel_trade_work');assert.equal(args.action_name,'intelligence');requests.push(args.arg);return {data:report}}};
+const view=intelligence({db,esc:s=>String(s??'').replaceAll('<','&lt;'),safeUrl:()=> '#',money:String});
+const wait=()=>new Promise(r=>setTimeout(r,1));view.start();await wait();
+assert.match(root.innerHTML,/0.85 months/);assert.match(root.innerHTML,/Review 157 remaining/);assert.match(root.innerHTML,/&lt;alert>/);assert.doesNotMatch(root.innerHTML,/javascript:bad|<officer>|NaN/);
+const click=dataset=>handlers.click({target:{closest:()=>({dataset,hasAttribute:()=>false})}});
+click({segment:'open'});await wait();assert.equal(requests.at(-1).segment,'open');
+click({ipage:'20'});await wait();assert.equal(requests.at(-1).offset,20);
+view.clear();assert.doesNotMatch(view.render(),/alert>/);
+db.rpc=async()=>({error:{message:'restricted'}});view.start();await wait();assert.match(root.innerHTML,/Retry/);view.clear();
+console.log('Dashboard filters, inventory, escaped content, stale-state cleanup and failure recovery passed');
