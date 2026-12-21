@@ -1,6 +1,6 @@
 // Director-only research. All totals and filtering run on the full server-side cohort.
 const names={headcount:'Headcount',turnover:'Turnover',admin_function:'Admin function',multi_site:'Multiple sites',field_teams:'Field teams',operations_workflow:'Operations',expansion:'Expansion',signed_award:'Signed awards',vacancy:'Job adverts'};
-const choices={fit:'Commercial fit',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
+const choices={fit:'Commercial fit',paired:'Fit with both contacts',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
 const num=x=>Number(x||0).toLocaleString('en-GB');
 const percent=(v,total)=>total?Math.round(v*100/total):0;
 const stamp=t=>t?new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Awaiting first run';
@@ -16,7 +16,7 @@ export function intelligence({db,esc,money,safeUrl}){
  function company(r){
  const badges=r.reasons.map(k=>`<span>${esc(signal(k))}</span>`).join('')||'<small>Evidence pending</small>';
  const links=[...new Map(r.evidence.map(e=>[e.source,source(e.source,signal(e.kind)+(e.priority?'':' · historical'))])).values()];
- const notes=[r.identity_note,r.check_headcount?'Conflicting staff figures. Recheck the filing.':'',r.staff||r.why_now,r.award?'Award · '+r.award:'',...(r.context||[]).map(x=>x.claim),r.finding,r.last_at?'Website check · '+stamp(r.last_at)+' · '+String(r.outcome).replaceAll('_',' '):''].filter(Boolean);
+ const notes=[r.identity_note,r.email_review,r.phone_review,r.mail_note,r.phone_note,r.check_headcount?'Conflicting staff figures. Recheck the filing.':'',r.staff||r.why_now,r.award?'Award · '+r.award:'',...(r.context||[]).map(x=>x.claim),r.finding,r.last_at?'Website check · '+stamp(r.last_at)+' · '+String(r.outcome).replaceAll('_',' '):''].filter(Boolean);
  const dir=(r.people||[]).map(p=>[p.name,p.role].filter(Boolean).join(' · ')).join(' / ');
  const change=Object.entries(r.growth||{}).filter(([k,v])=>k.endsWith('_growth_pct')&&v!=null).map(([k,v])=>`${k.startsWith('turnover')?'Turnover':'Headcount'} ${Number(v)>0?'+':''}${Number(v).toFixed(1)}%`);
  return `<details class="ifirm" data-company="${esc(r.company_number)}"><summary><div><b>${esc(r.legal_name)}</b><small>${esc([r.trade,r.location].filter(Boolean).join(' · '))}</small></div><div class="ibadges">${badges}</div><div>${mark(r.has_phone,'Phone')} ${mark(r.has_email,'Email')}</div><span class="igate">${esc(r.gate||'Research hold')}</span></summary>
@@ -28,7 +28,7 @@ export function intelligence({db,esc,money,safeUrl}){
  function workers(d){
  return d.workers.map(w=>{
  const current=w.status==='running'||w.status==='starting', feed=w.jobname.endsWith('awards')?d.feeds?.find(f=>f.feed!=='vacancies'&&f.status==='retry'):w.jobname.endsWith('vacancies')?d.feeds?.find(f=>f.feed==='vacancies'):w.jobname.endsWith('financial')?d.financial:w.jobname.endsWith('sites')?d.domains:null;
- const issue=['failed','retry','partial','error','rate_limited'].includes(feed?.status)||w.last_status==='failed'||(w.jobname.endsWith('contacts')&&d.web?.errors>0);
+ const issue=['failed','retry','partial','error','rate_limited','backoff'].includes(feed?.status)||w.last_status==='failed'||(w.jobname.endsWith('contacts')&&d.web?.errors>0);
  const label=!w.active?'Paused':current?'Running':issue?'Check run':w.finished?'Scheduled':'Waiting';
  return `<div class="iworker"><span><b>${esc(w.label)}</b><small>${esc(stamp(w.finished))}</small></span><span class="istatus ${issue||!w.active?'warn':''}">${label}</span></div>`;
  }).join('');
@@ -46,7 +46,7 @@ export function intelligence({db,esc,money,safeUrl}){
  <div class="icards">${card('all','January firms',t.firms,num(u.staged)+' in the wider research pool')}${card('fit','Commercial fit',t.fit,num(t.single_reason)+' with one reason')}${card('pending','Awaiting screening',t.pending,'In the call queue')}${card('ready','Cleared for calls',t.ready,num(t.pilot_ready)+' of '+num(t.pilot)+' pilot firms')}</div>
  <div class="iband"><b>Last 24 hours</b>${kpi(u.discovered,'Discovered')}${kpi(u.checked,'Filings checked')}${kpi(t.new_fit,'Newly qualified')}${kpi(t.new_signals,'New reasons')}</div>
  <div class="igrid"><section><h3>Contact coverage</h3>
- ${track('phone',t.phone,t.firms,'Phone on file')}${track('email',t.email,t.firms,'Email on file')}${track('inventory',t.fit_paired,t.fit,'Fit with both')}
+ ${track('phone',t.phone,t.firms,'Phone on file')}${track('email',t.email,t.firms,'Email on file')}${track('paired',t.fit_paired,t.fit,'Fit with both')}
  <p class="inote">Select phone or email to see qualifying firms missing that detail. ${num(t.unassigned)} phones are outside the call queue.</p>
  <h3>Original contact gaps</h3>${track('resolved',t.resolved,t.original,'Both details found')}<p>${num(t.reviewed)} of ${num(t.original)} reviewed. ${num(t.gap_email)} need an email, ${num(t.gap_phone)} a phone and ${num(t.gap_both)} both.</p>${filter('open','Review '+num(open)+' remaining →','ilink')}</section>
  <section><h3>Why call?</h3><p class="inote">One reason qualifies a business. Firms can appear in several rows.</p>

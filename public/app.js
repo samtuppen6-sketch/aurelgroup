@@ -1,4 +1,4 @@
-import {intelligence} from './intelligence.js?v=20261221b';
+import {intelligence} from './intelligence.js?v=20261221c';
 import {tradeDesk} from './trade-desk.js?v=20261221';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 
@@ -194,7 +194,7 @@ async function submit(form){const type=form.dataset.form;const v=values(form);co
 }
 app.addEventListener('click',async e=>{
  const navBtn=e.target.closest('[data-nav]');if(navBtn){e.preventDefault();if(state.member?.role==='caller'&&navBtn.dataset.nav!=='trades')return;
-  intel.clear();state.view=navBtn.dataset.nav;state.query='';state.filter='all';
+  intel.clear();state.view=navBtn.dataset.nav;if(state.view==='intelligence'||location.hash==='#enrichment')history.replaceState(null,'',location.pathname+location.search+(state.view==='intelligence'?'#enrichment':''));state.query='';state.filter='all';
   try{await load()}catch(err){notify(err.message,true)}return;}
  const btn=e.target.closest('[data-action]');if(!btn)return;e.preventDefault();if(state.busy)return;
  state.busy=true;btn.disabled=true;try{await action(btn.dataset.action,btn.dataset.id)}catch(x){notify(x.message||String(x),true)}finally{state.busy=false;btn.disabled=false}
