@@ -1,0 +1,35 @@
+#maildesk-root{overflow-wrap:anywhere}
+#maildesk-root .md-boxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin:18px 0}
+#maildesk-root .md-boxes .panel{margin:0}
+#maildesk-root .md-boxes .panel-top{flex-wrap:wrap;gap:6px;margin:0 0 8px}
+#maildesk-root .md-address{font-weight:650;color:#224860}
+#maildesk-root .md-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 4px}
+#maildesk-root progress{display:block;width:100%;height:7px;margin:6px 0 10px;accent-color:#416e70}
+#maildesk-root .panel .hint{color:#566b7c}
+#maildesk-root .pill{font-size:11px;text-transform:none;white-space:normal}
+#maildesk-root .btn{white-space:normal}
+#maildesk-root .actions{align-items:center}
+#maildesk-root .actions:empty{display:none}
+#maildesk-root .md-boxes .actions,#maildesk-root form .actions{margin:15px 0 9px}
+#maildesk-root .md-tabs{display:flex;flex-wrap:wrap;gap:7px;padding-bottom:14px;border-bottom:1px solid #e4e8ed}
+#maildesk-root .md-tabs button{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;padding:9px 13px;border-radius:9px;border:1px solid #e6ebee;background:#f5f8fa;color:#385064}
+#maildesk-root .md-tabs button[aria-pressed="true"]{color:white;background:#183b50;border-color:#183b50}
+#maildesk-root .md-tabs span{font-size:11px;border-radius:7px;padding:3px 6px;background:#7692a338}
+#maildesk-root .mini-list li{padding:13px 0 18px}
+#maildesk-root .mini-list strong{font-size:14px}
+#maildesk-root .mini-list .md-line{margin-top:0}
+#maildesk-root .mini-list .md-issue,#maildesk-root .md-issue{font-size:13px;color:#864f14;line-height:1.5;margin-top:7px}
+#maildesk-root details{margin:10px 0;line-height:1.55}
+#maildesk-root summary{font-weight:600;cursor:pointer;color:#264a61}
+#maildesk-root .md-text,#maildesk-root blockquote,#maildesk-root .md-foot{padding:12px 15px;white-space:pre-wrap;line-height:1.55;margin:8px 0;background:#f5f8fa;border-radius:9px}
+#maildesk-root blockquote{border-left:3px solid #498079;background:#f2f8f5;margin:12px 0}
+#maildesk-root .md-foot{font-size:13px;color:#516977;background:transparent;border:1px dashed #d5dce4}
+#maildesk-root .md-foot small{display:inline-block;font-weight:700;color:#2b5369;margin-bottom:5px}
+#maildesk-root form{margin-top:20px;max-width:790px}
+#maildesk-root form textarea{line-height:1.55;font-size:14px}
+#maildesk-root .md-confirm{display:flex;gap:10px;align-items:flex-start;color:#385267;font-size:13px;line-height:1.6;background:#f5f8fa;padding:15px;border-radius:9px}
+#maildesk-root .md-confirm input{width:17px;height:17px;flex:none;margin:2px 0 0}
+#maildesk-root[aria-busy="true"]{opacity:.75;cursor:progress}
+@media(max-width:760px){#maildesk-root .md-tabs button{flex:1 1 45%;padding:10px 8px;justify-content:space-between}#maildesk-root .section-tools select{width:100%}#maildesk-root .btn{min-height:42px}#maildesk-root .actions{gap:6px}}
+
+.sidebar{overflow-y:auto;overscroll-behavior:contain}.sidebar .nav{flex-shrink:0}.sidebar .sidebar-foot{margin-top:auto}

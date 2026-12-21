@@ -89,6 +89,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    ${r.office?'<p>'+esc(r.office)+' '+link('Office evidence',r.office_url)+'</p>':''}
    <p>${esc(r.sales_note||'No reliable annual sales figure located.')} ${link('Accounts',r.sales_url)}</p>
    <p class="tp-box">${esc(r.signal)}</p>
+   <button class="btn" type="button" data-open-kit="${esc(r.id)}">Open playbook, review &amp; proposal</button>
    <p><b>Ask for ${esc(r.role.toLowerCase())}</b></p>
    <p>“Hi, it’s ${esc(me)} from Aurel Group. We help businesses sort out recurring problems that take up time or hold up payment. Have you got a moment?”</p>
    <p><b>${esc(r.opener)}</b> · ${esc(op)}</p><p><b>Follow-up</b> · ${esc(r.question)}</p>
@@ -98,6 +99,13 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    <hr><p><b>${esc(r.outcome||'Unworked')}</b> ${time(r.next_at)} · ${esc(r.notes||'')}</p>
    ${r.gate==='Do not contact'?'':`<form data-form="tr-outcome" data-id="${r.id}" data-change="${esc(r.changed)}">
     <label>Outcome<select name="result">${options(['Note','No fit','Wrong number','Closed',...(available?['No answer','Spoke','Callback','Review booked']:[]),...(available||(admin&&r.touched_at)?['Review held']:[]),...(admin&&(available||r.touched_at)?['Proposal','Cash received']:[])],'Note')}</select></label>
+    <div class="inline-grid">
+     <label>Contact method<select name="contact_method"><option value="auto">Use outcome</option>${available?'<option value="phone">Phone</option>':''}<option value="email">Email</option><option value="other">Other / admin</option></select></label>
+     <label>Conversation held<select name="conversation">${options(['Unknown','Yes','No'],'Unknown')}</select></label>
+     <label>Reached decision maker<select name="decision_maker">${options(['Unknown','Yes','No'],'Unknown')}</select></label>
+     <label>Main problem<select name="pain">${options(['Unknown','Enquiries','Quoting','Scheduling','Job paperwork','Invoicing','Reporting','Other','None'],'Unknown')}</select></label>
+    </div>
+    <p class="hint">No answer and Spoke count as calls. Callback and Review booked default to phone. Select Phone for No fit, Wrong number or Closed if you dialled. Notes and later sales stages don’t add a dial.</p>
     <label>What happened and next step<textarea name="note" rows="3" maxlength="1600" placeholder="Record the issue in their words. Avoid unnecessary personal data."></textarea></label>
     <label>Callback or review time · device local time<input name="next" type="datetime-local"></label>
     ${admin?'<label>Proposal value or total received to date (£)<input name="value" type="number" min="0.01" step="0.01" placeholder="Cumulative amount"></label>':''}
@@ -131,7 +139,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
   if(name==='screen'&&admin)return screen();
   if(name==='history'&&r){
    const target=document.getElementById('tp-log'),data=await call('history',{id});
-   target.innerHTML=data.map(e=>'<p><b>'+esc(e.actor)+' · '+esc(e.action)+'</b> '+time(e.at_time)+'<br>'+esc([e.detail?.owner,e.detail?.pool,e.detail?.note,time(e.detail?.next),e.detail?.amount?money(e.detail.amount):''].filter(Boolean).join(' · '))+'</p>').join('')||'<p>No activity yet.</p>';return;
+   target.innerHTML=data.map(e=>'<p><b>'+esc(e.actor)+' · '+esc(e.action)+'</b> '+time(e.at_time)+'<br>'+esc([e.detail?.owner,e.detail?.pool,e.detail?.contact_method,e.detail?.pain&&e.detail.pain!=='Unknown'?e.detail.pain:'',e.detail?.note,time(e.detail?.next),e.detail?.amount?money(e.detail.amount):''].filter(Boolean).join(' · '))+'</p>').join('')||'<p>No activity yet.</p>';return;
   }
   if(name==='stop'&&r){
    if(!confirm('Block this business for both partners immediately?'))return;
@@ -173,7 +181,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    const key={id:form.dataset.id,changed:form.dataset.change};
    if(kind==='tr-review')await call('review',{...key,reason:v.reason,url:v.url,ok:v.status==='verified'});
    else if(kind==='tr-assign')await call('assign',{...key,owner:v.owner,pool:v.pool,opener:v.opener});
-   else if(kind==='tr-outcome')await call('record',{...key,result:v.result,note:v.note,next:v.next?new Date(v.next).toISOString():null,value:v.value||null});
+   else if(kind==='tr-outcome')await call('record',{...key,result:v.result,contact_method:v.contact_method,conversation:v.conversation,decision_maker:v.decision_maker,pain:v.pain,note:v.note,next:v.next?new Date(v.next).toISOString():null,value:v.value||null});
    else throw Error('Unknown form');
   }
   close();await refresh();repaint();notify('Saved to Sales Pro');

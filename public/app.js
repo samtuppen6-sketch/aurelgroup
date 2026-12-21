@@ -1,5 +1,8 @@
+import {salesKit} from './sales-kit.js?v=20261221d';
+import {conversion} from './conversion.js?v=20261221d';
+import {maildesk} from './maildesk.js?v=20261221d';
 import {intelligence} from './intelligence.js?v=20261221c';
-import {tradeDesk} from './trade-desk.js?v=20261221';
+import {tradeDesk} from './trade-desk.js?v=20261221d';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 
 const config=window.AUREL_CONFIG||{};
@@ -14,11 +17,11 @@ const money=(v)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',
 const date=(v)=>v?new Date(v).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const short=(v,n=70)=>String(v||'').length>n?String(v).slice(0,n)+'…':String(v||'');
 const pill=(v)=>`<span class="pill ${['qualified','approved','sent','replied','engaged','contract_won','done'].includes(v)?'good':['failed','cancelled','lost','disqualified'].includes(v)?'bad':['discovered','draft','researching','open'].includes(v)?'warn':'blue'}">${esc((v||'—').replaceAll('_',' '))}</span>`;
-const icon=(name)=>({intelligence:'▥',trades:'◈',dashboard:'▦',companies:'▤',outreach:'✉',tasks:'☑',pipeline:'◫',calls:'◷',research:'⌕',settings:'⚙'}[name]||'▣');
-const nav=[['trades','Trade calls'],['intelligence','Enrichment'],['dashboard','Other campaigns'],['companies','Prospect Search'],['outreach','Outreach Queue'],['tasks','To-Do & Replies'],['pipeline','Opportunity Pipeline'],['calls','Booked Calls'],['research','Research & Discovery'],['settings','Settings']];
+const icon=(name)=>({kit:'◇',conversion:'▤',mailboxes:'✉',intelligence:'▥',trades:'◈',dashboard:'▦',companies:'▤',outreach:'✉',tasks:'☑',pipeline:'◫',calls:'◷',research:'⌕',settings:'⚙'}[name]||'▣');
+const nav=[['trades','Trade calls'],['kit','Sales playbook'],['mailboxes','Mailboxes & tasks'],['conversion','Conversion'],['intelligence','Enrichment'],['dashboard','Other campaigns'],['companies','Prospect Search'],['outreach','Outreach Queue'],['tasks','To-Do & Replies'],['pipeline','Opportunity Pipeline'],['calls','Booked Calls'],['research','Research & Discovery'],['settings','Settings']];
 const stages=['discovery','call_booked','audit_proposed','audit_won','auditing','pilot_proposed','pilot_running','contract_proposed','contract_won','lost'];
 const T=['aurel_companies','aurel_contacts','aurel_research','aurel_outreach','aurel_inbound','aurel_tasks','aurel_opportunities','aurel_activities','aurel_discovery_runs','aurel_settings','aurel_members'];
-let state={session:null,member:null,view:location.hash==='#enrichment'?'intelligence':'trades',query:'',filter:'all',data:{},busy:false};
+let state={session:null,member:null,view:({'#enrichment':'intelligence','#playbook':'kit','#conversion':'conversion','#mailboxes':'mailboxes'})[location.hash]||'trades',query:'',filter:'all',data:{},busy:false};
 const rows=(table)=>state.data[table]||[];
 const co=(id)=>rows('aurel_companies').find(x=>x.id===id)||{};
 const contact=(id)=>rows('aurel_contacts').find(x=>x.id===id)||{};
@@ -34,13 +37,22 @@ const sel=(label,name,options,current)=>`<label class="field">${label}<select na
 const formButtons=(label='Save')=>`<div class="modal-actions"><button type="button" class="btn" data-action="close">Cancel</button><button type="submit" class="btn primary">${esc(label)}</button></div>`;
 const empty=(title,description)=>`<div class="empty"><strong>${esc(title)}</strong>${esc(description)}</div>`;
 const table=(cols,items)=>`<div class="table-wrap"><table><thead><tr>${cols.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${items}</tbody></table></div>`;
+const kit=salesKit({db,esc,money,notify,open,close,modalBody});
+const report=conversion({db,esc,money,notify});
+const mailroom=maildesk({db,esc,notify});
+let kitId;
+function clearExtras(){kit.clear();report.clear();mailroom.clear();kitId=undefined;}
+function allowLeave(){return !(kit.hasChanges()||mailroom.hasChanges())||confirm('Leave this page and discard unsaved changes?')}
 const intel=intelligence({db,esc,money,safeUrl});
 const desk=tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody});
-function shell(){return `<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand">AUREL<small>SALES PRO / INTELLIGENCE</small></div><nav class="nav">${nav.filter(([id])=>state.member?.role!=='caller'||id==='trades').map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}</nav><div class="sidebar-foot"><strong>Aurel Group</strong>Commercial Growth Intelligence<br>Private · Approval-Gated</div></aside><main class="main"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn mobile-menu" data-action="menu">☰</button><div><div class="eyebrow">Business Development</div><h1>${esc(nav.find(x=>x[0]===state.view)?.[1]||'Sales Pro')}</h1></div></div><div class="top-actions"><span class="live-badge">● SECURE WORKSPACE</span><span class="avatar">${state.member?.role==='caller'?'NS':'ST'}</span><button type="button" data-action="logout" class="btn">Sign out</button></div></header><div class="content" id="content">${body()}</div></main></div>`}
+function shell(){return `<div class="shell"><aside class="sidebar" id="sidebar"><div class="brand">AUREL<small>SALES PRO / INTELLIGENCE</small></div><nav class="nav">${nav.filter(([id])=>state.member?.role!=='caller'||['trades','kit','mailboxes'].includes(id)).map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}</nav><div class="sidebar-foot"><strong>Aurel Group</strong>Commercial Growth Intelligence<br>Private · Approval-Gated</div></aside><main class="main"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn mobile-menu" data-action="menu">☰</button><div><div class="eyebrow">Business Development</div><h1>${esc(nav.find(x=>x[0]===state.view)?.[1]||'Sales Pro')}</h1></div></div><div class="top-actions"><span class="live-badge">● SECURE WORKSPACE</span><span class="avatar">${state.member?.role==='caller'?'NS':'ST'}</span><button type="button" data-action="logout" class="btn">Sign out</button></div></header><div class="content" id="content">${body()}</div></main></div>`}
 function intro(kicker,title,desc,actions=''){return `<div class="page-intro"><div><div class="overline">${esc(kicker)}</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div><div class="actions">${actions}</div></div>`}
 function metric(label,value,hint){return `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="hint">${esc(hint)}</div></div>`}
 function companyTable(items){return !items.length?empty('No matching companies','Run discovery or add an organisation. Only real records appear here.'):table(['Company','Sector / location','Qualification','Contact','Next step',''],items.map(x=>{const c=byCo('aurel_contacts',x.id);return `<tr><td><a href="#" data-action="company" data-id="${x.id}">${esc(x.trading_name||x.legal_name)}</a><div class="small muted">${esc(x.company_number||'Manual prospect')}</div></td><td>${esc(x.sector)}<div class="small muted">${esc(x.location||'Unknown')}</div></td><td>${pill(x.status)}<div class="small muted">Fit ${x.fit_score}/100</div></td><td>${c.length} contact${c.length===1?'':'s'}</td><td>${esc(short(x.opportunity_hypothesis||'Research and qualify',58))}</td><td><button class="btn" data-action="company" data-id="${x.id}">Open</button></td></tr>`}).join(''))}
 function body(){
+ if(state.view==='kit')return kit.render();
+ if(state.view==='mailboxes')return `<div id="maildesk-root">${mailroom.render()}</div>`;
+ if(state.view==='conversion'&&isAdmin())return `<div id="conversion-root">${report.render()}</div>`;
  if(state.view==='intelligence'&&isAdmin())return `<div id="intel-root">${intel.render()}</div>`;
  if(state.view==='trades'||state.member?.role==='caller')return desk.render();
  const c=rows('aurel_companies'),o=rows('aurel_outreach'),tasks=rows('aurel_tasks'),op=rows('aurel_opportunities'),inbound=rows('aurel_inbound');
@@ -62,7 +74,7 @@ function body(){
  }
  if(state.view==='tasks'){
   const items=[...tasks].sort((a,b)=>Number(a.status==='done')-Number(b.status==='done')||new Date(a.due_at||'9999')-new Date(b.due_at||'9999'));
-  return intro('Action centre','Every response becomes an action','Review legacy tasks here. January callbacks appear under Trade calls.',`<button class="btn" data-action="replies">Sync Gmail replies</button><button class="btn primary" data-action="new-task">+ New task</button>`)+`<div class="panel">${!items.length?empty('No tasks yet','Actions from conversations and manual follow-ups will land here.'):table(['Task / company','Priority','Due','Status',''],items.map(x=>`<tr><td><strong>${esc(x.title)}</strong><div class="small muted">${esc(co(x.company_id).legal_name||'General')} ${x.description?'· '+esc(short(x.description,70)):''}</div></td><td>${pill(x.priority)}</td><td>${date(x.due_at)}</td><td>${pill(x.status)}</td><td><button class="btn" data-action="toggle-task" data-id="${x.id}">${x.status==='done'?'Reopen':'Mark done'}</button></td></tr>`).join(''))}</div>`;
+  return intro('Action centre','Every response becomes an action','Review trade email replies and three-day call reminders in Mailboxes & tasks. See Trade calls for scheduled callbacks.',`<button class="btn" data-nav="mailboxes">Trade follow-ups</button><button class="btn" data-action="replies">Sync Gmail replies</button><button class="btn primary" data-action="new-task">+ New task</button>`)+`<div class="panel">${!items.length?empty('No tasks yet','Actions from conversations and manual follow-ups will land here.'):table(['Task / company','Priority','Due','Status',''],items.map(x=>`<tr><td><strong>${esc(x.title)}</strong><div class="small muted">${esc(co(x.company_id).legal_name||'General')} ${x.description?'· '+esc(short(x.description,70)):''}</div></td><td>${pill(x.priority)}</td><td>${date(x.due_at)}</td><td>${pill(x.status)}</td><td><button class="btn" data-action="toggle-task" data-id="${x.id}">${x.status==='done'?'Reopen':'Mark done'}</button></td></tr>`).join(''))}</div>`;
  }
  if(state.view==='pipeline'){
   const active=stages.filter(s=>s!=='lost'&&s!=='contract_won');
@@ -86,9 +98,20 @@ function authPage(message=''){app.innerHTML=`<div class="auth-bg"><section class
 let loadVersion=0;
 async function load(){const request=++loadVersion;if(!db){app.innerHTML='<div class="auth-bg"><div class="auth-panel"><div class="brand">AUREL <span>GROUP</span></div><h1>Configuration required</h1><p>The Aurel database is not connected. Set <code>public/config.js</code> with the new Supabase project URL and its publishable key. Private credentials must remain server-side.</p></div></div>';return;}
  const {data:{session}}=await db.auth.getSession();if(request!==loadVersion)return;state.session=session;
- if(!session){intel.clear();desk.clear();state.data={};state.member=null;state.view='trades';authPage();return;}
+ if(!session){clearExtras();intel.clear();desk.clear();state.data={};state.member=null;state.view='trades';authPage();return;}
  let access;
- try{access=await desk.refresh();if(request!==loadVersion)return}catch(err){if(request!==loadVersion)return;intel.clear();desk.clear();state.data={};state.member=null;authPage('Could not open this trade workspace. Check your approved login or retry.');return}
+ try{access=await desk.refresh();if(request!==loadVersion)return}catch(err){if(request!==loadVersion)return;clearExtras();intel.clear();desk.clear();state.data={};state.member=null;authPage('Could not open this trade workspace. Check your approved login or retry.');return}
+ if(['kit','mailboxes'].includes(state.view)||(state.view==='conversion'&&access.admin)){
+  state.member={role:access.admin?'director':'caller'};state.data={};render();
+  if(state.view==='kit'){const id=kitId;kitId=undefined;await kit.start(id)}
+  else if(state.view==='conversion')report.start();
+  else {
+   mailroom.start();
+   const result=new URLSearchParams(location.search).get('mailbox');
+   if(result){history.replaceState(null,'',location.pathname+'#mailboxes');if(result!=='connected')notify('Could not link Google. Check the address and permissions.',true)}
+  }
+  return;
+ }
  if(!access.admin){state.member={role:'caller'};state.view='trades';state.data={};render();return}
  if(state.view==='intelligence'){state.member={role:'director'};intel.clear();render();intel.start();return}
  if(state.view==='trades'){state.member={role:'director'};render();return}
@@ -140,7 +163,7 @@ function newOpportunity(existing=null,booking=false){const x=existing||{};if(!ro
 async function action(name,id){
  if(name?.startsWith('tr-'))return desk.action(name.slice(3),id);
  if(state.member?.role==='caller'&&!['close','menu','logout'].includes(name))throw Error('Caller access only.');
- if(name==='close'){close();return;}if(name==='menu'){document.querySelector('#sidebar').classList.toggle('open');return;}if(name==='logout'){loadVersion++;intel.clear();desk.clear();app.innerHTML='';state.data={};const res=await db.auth.signOut();if(res?.error){authPage('Could not finish sign-out. Please retry.');return}state.session=null;await load();return;}
+ if(name==='close'){close();return;}if(name==='menu'){document.querySelector('#sidebar').classList.toggle('open');return;}if(name==='logout'){if(!allowLeave())return;loadVersion++;clearExtras();intel.clear();desk.clear();app.innerHTML='';state.data={};const res=await db.auth.signOut();if(res?.error){authPage('Could not finish sign-out. Please retry.');return}state.session=null;await load();return;}
  if(name==='new-company'){newCompany();return;}if(name==='company'){companyModal(id);return;}if(name==='edit-company'){editCompany(id);return;}if(name==='add-contact'){addContact(id);return;}if(name==='edit-contact'){const c=contact(id);addContact(c.company_id,c);return;}if(name==='add-research'){addEvidence(id);return;}
  if(name==='compose'){outreachForm(id);return;}if(name==='new-outreach'){outreachForm();return;}if(name==='view-email'){reviewEmail(id);return;}if(name==='new-task'){newTask();return;}if(name==='new-opportunity'){newOpportunity();return;}if(name==='book-call'){newOpportunity(null,true);return;}if(name==='edit-opportunity'){newOpportunity(rows('aurel_opportunities').find(x=>x.id===id));return;}
  if(name==='approve-email'){
@@ -192,16 +215,25 @@ async function submit(form){const type=form.dataset.form;const v=values(form);co
   const a=await db.from('aurel_settings').upsert([{key:'outreach',value:x,updated_at:new Date().toISOString()},{key:'discovery',value:d,updated_at:new Date().toISOString()}]);if(a.error)throw a.error;await refresh('Settings saved');return;
  }
 }
+async function go(view,id,callId){
+ if(state.member?.role==='caller'&&!['trades','kit','mailboxes'].includes(view))return;
+ if(!allowLeave())return;
+ close();clearExtras();intel.clear();kitId=id;state.view=view;state.query='';state.filter='all';
+ const hash={intelligence:'#enrichment',kit:'#playbook',mailboxes:'#mailboxes',conversion:'#conversion'}[view]||'';
+ history.replaceState(null,'',location.pathname+location.search+hash);
+ try{await load();if(state.view!==view)return;window.scrollTo(0,0);if(callId)await desk.action('detail',callId)}
+ catch(err){notify(err.message,true)}
+}
 app.addEventListener('click',async e=>{
- const navBtn=e.target.closest('[data-nav]');if(navBtn){e.preventDefault();if(state.member?.role==='caller'&&navBtn.dataset.nav!=='trades')return;
-  intel.clear();state.view=navBtn.dataset.nav;if(state.view==='intelligence'||location.hash==='#enrichment')history.replaceState(null,'',location.pathname+location.search+(state.view==='intelligence'?'#enrichment':''));state.query='';state.filter='all';
-  try{await load()}catch(err){notify(err.message,true)}return;}
+ const navBtn=e.target.closest('[data-nav],[data-open-call]');if(navBtn){e.preventDefault();
+  const callId=navBtn.dataset.openCall;
+  await go(callId?'trades':navBtn.dataset.nav,null,callId);return;}
  const btn=e.target.closest('[data-action]');if(!btn)return;e.preventDefault();if(state.busy)return;
  state.busy=true;btn.disabled=true;try{await action(btn.dataset.action,btn.dataset.id)}catch(x){notify(x.message||String(x),true)}finally{state.busy=false;btn.disabled=false}
 });
 app.addEventListener('input',e=>{if(e.target.dataset.filter==='q'){desk.onFilter(e);return;}if(e.target.id==='company-search'){state.query=e.target.value;const a=document.activeElement,caret=a.selectionStart;document.querySelector('#content').innerHTML=body();const input=document.querySelector('#company-search');input.focus();input.setSelectionRange(caret,caret)}});
 app.addEventListener('change',async e=>{if(e.target.dataset.filter){desk.onFilter(e);return;}if(e.target.id==='company-filter'){state.filter=e.target.value;document.querySelector('#content').innerHTML=body()}if(e.target.dataset.stage){try{await modify('aurel_opportunities','update',{stage:e.target.value},e.target.dataset.stage);await load();notify('Stage updated')}catch(x){notify(x.message,true)}}});
-modal.addEventListener('click',async e=>{const btn=e.target.closest('[data-action]');if(!btn)return;e.preventDefault();try{await action(btn.dataset.action,btn.dataset.id)}catch(x){notify(x.message,true)}});
+modal.addEventListener('click',async e=>{const play=e.target.closest('[data-open-kit]');if(play){e.preventDefault();await go('kit',play.dataset.openKit);return}const btn=e.target.closest('[data-action]');if(!btn)return;e.preventDefault();try{await action(btn.dataset.action,btn.dataset.id)}catch(x){notify(x.message,true)}});
 document.addEventListener('submit',async e=>{const form=e.target.closest('form[data-form]');if(!form)return;e.preventDefault();const b=form.querySelector('[type=submit]');if(b)b.disabled=true;try{await submit(form)}catch(x){notify(x.message||String(x),true)}finally{if(b)b.disabled=false}});
-db?.auth.onAuthStateChange((_event,session)=>{if(session?.user?.id!==state.session?.user?.id){loadVersion++;intel.clear();desk.clear();state.data={};state.member=null;app.innerHTML='';setTimeout(load,0)}});
+db?.auth.onAuthStateChange((_event,session)=>{if(session?.user?.id!==state.session?.user?.id){loadVersion++;clearExtras();intel.clear();desk.clear();state.data={};state.member=null;app.innerHTML='';setTimeout(load,0)}});
 load();
