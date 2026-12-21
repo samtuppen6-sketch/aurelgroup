@@ -2,7 +2,7 @@ import {salesKit} from './sales-kit.js?v=20261221d';
 import {conversion} from './conversion.js?v=20261221d';
 import {maildesk} from './maildesk.js?v=20261221d';
 import {intelligence} from './intelligence.js?v=20261221c';
-import {tradeDesk} from './trade-desk.js?v=20261221d';
+import {tradeDesk} from './trade-desk.js?v=20261221e';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 
 const config=window.AUREL_CONFIG||{};
@@ -74,7 +74,9 @@ function body(){
  }
  if(state.view==='tasks'){
   const items=[...tasks].sort((a,b)=>Number(a.status==='done')-Number(b.status==='done')||new Date(a.due_at||'9999')-new Date(b.due_at||'9999'));
-  return intro('Action centre','Every response becomes an action','Review trade email replies and three-day call reminders in Mailboxes & tasks. See Trade calls for scheduled callbacks.',`<button class="btn" data-nav="mailboxes">Trade follow-ups</button><button class="btn" data-action="replies">Sync Gmail replies</button><button class="btn primary" data-action="new-task">+ New task</button>`)+`<div class="panel">${!items.length?empty('No tasks yet','Actions from conversations and manual follow-ups will land here.'):table(['Task / company','Priority','Due','Status',''],items.map(x=>`<tr><td><strong>${esc(x.title)}</strong><div class="small muted">${esc(co(x.company_id).legal_name||'General')} ${x.description?'· '+esc(short(x.description,70)):''}</div></td><td>${pill(x.priority)}</td><td>${date(x.due_at)}</td><td>${pill(x.status)}</td><td><button class="btn" data-action="toggle-task" data-id="${x.id}">${x.status==='done'?'Reopen':'Mark done'}</button></td></tr>`).join(''))}</div>`;
+  const pending=desk.mailTasks();
+  const tradeTasks=pending.length?`<section class="panel"><div class="panel-top"><h3>Trade follow-ups · ${pending.length}</h3><button class="btn" data-nav="mailboxes">Review in Mailboxes</button></div><ul class="mini-list">${pending.map(r=>`<li><strong>${esc(r.name)} · ${esc(r.owner)}</strong><p>${r.task==='Reply'?'Review reply':'Call after email · '+esc(r.gate)} · ${date(r.due)}</p><button class="btn" data-open-call="${esc(r.id)}">Open record</button></li>`).join('')}</ul></section>`:'';
+  return intro('Action centre','Every response becomes an action','Review trade email replies and three-day call reminders in Mailboxes & tasks. See Trade calls for scheduled callbacks.',`<button class="btn" data-nav="mailboxes">Trade follow-ups</button><button class="btn" data-action="replies">Sync Gmail replies</button><button class="btn primary" data-action="new-task">+ New task</button>`)+tradeTasks+`<div class="panel">${!items.length?empty('No other tasks','Actions from conversations and manual follow-ups will land here.'):table(['Task / company','Priority','Due','Status',''],items.map(x=>`<tr><td><strong>${esc(x.title)}</strong><div class="small muted">${esc(co(x.company_id).legal_name||'General')} ${x.description?'· '+esc(short(x.description,70)):''}</div></td><td>${pill(x.priority)}</td><td>${date(x.due_at)}</td><td>${pill(x.status)}</td><td><button class="btn" data-action="toggle-task" data-id="${x.id}">${x.status==='done'?'Reopen':'Mark done'}</button></td></tr>`).join(''))}</div>`;
  }
  if(state.view==='pipeline'){
   const active=stages.filter(s=>s!=='lost'&&s!=='contract_won');

@@ -40,15 +40,18 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
  const sales=r=>r.sales!=null?money(r.sales):'Undisclosed';
  const flag=r=>'<span class="tp-flag '+(r.gate==='Clear'?'ok':r.gate==='Do not contact'||r.gate==='Register match'?'bad':'')+'">'+esc(r.gate)+'</span>';
  const metric=(a,b)=>'<div><strong>'+esc(a)+'</strong><span>'+esc(b)+'</span></div>';
+ const actionable=r=>r.qualified&&r.pool!=='Reserve'&&!['Research hold','Identity changed','Do not contact','Closed','Register match'].includes(r.gate);
+ const due=r=>!!r.mail_task||!!(r.next_at&&Date.parse(r.next_at)<=Date.now());
+ const mailTasks=()=>items.filter(r=>r.mail_task).map(r=>({id:r.id,owner:r.owner_name,name:r.legal_name,task:r.mail_task,due:r.mail_due,gate:r.gate}));
  function selected(){
   const q=filter.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const a=items.filter(r=>(!filter.owner||r.owner_name===filter.owner)&&(!filter.trade||r.trade===filter.trade)&&
    (!filter.size||({'5+ reported':r.staff>=5,'10+ reported':r.staff>=10,'0–1 reported':r.staff!=null&&r.staff<=1,'2–4 reported':r.staff>=2&&r.staff<=4,'Team evidence':r.lower>=5,'Office evidence':!!r.office,'£1m+ reported':r.sales>=1000000,'Unknown headcount':r.staff==null}[filter.size]??(r.band===filter.size)))&&
-   (!filter.gate||r.gate===filter.gate)&&(!filter.batch||({'Callbacks':r.outcome==='Callback','Due now':r.next_at&&Date.parse(r.next_at)<=Date.now(),'Reviews booked':r.outcome==='Review booked','Reviews held':r.review_held,'Proposals':r.proposed,'Paid':r.paid>0,'Unworked':!r.outcome}[filter.batch]??(r.pool===filter.batch)))&&
+   (!filter.gate||r.gate===filter.gate)&&(!filter.batch||({'Callbacks':r.outcome==='Callback','Due now':due(r),'Qualified':actionable(r),'Mail follow-ups':!!r.mail_task,'Reviews booked':r.outcome==='Review booked','Reviews held':r.review_held,'Proposals':r.proposed,'Paid':r.paid>0,'Unworked':!r.outcome}[filter.batch]??(r.pool===filter.batch)))&&
    q.every(part=>[r.legal_name,r.reg,r.area,r.town,r.host,r.signal,r.question,r.notes,r.sic].join(' ').toLowerCase().includes(part)));
   if(filter.sort==='Staff')a.sort((a,b)=>(b.staff??-1)-(a.staff??-1));
   if(filter.sort==='Turnover')a.sort((a,b)=>(b.sales??-1)-(a.sales??-1));
-  if(filter.sort==='Next action')a.sort((a,b)=>(a.next_at||'z').localeCompare(b.next_at||'z'));
+  if(filter.sort==='Next action')a.sort((a,b)=>(a.mail_due||a.next_at||'z').localeCompare(b.mail_due||b.next_at||'z'));
   return a;
  }
  function list(){
@@ -57,6 +60,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
   (a.length?'<div class="tp-cards">'+a.slice(page*cap,page*cap+cap).map(r=>`<article><div class="tp-row"><small>#${r.priority} · ${esc(r.pool)} · ${esc(r.owner_name)}</small>${flag(r)}</div>
     <h3>${esc(r.legal_name)}</h3><small>${esc(r.trade)} · ${esc(r.town||r.area)} (registered)</small>
     <div class="tp-kpi">${metric(staff(r),'Staff')}${metric(sales(r),'Turnover')}${metric(r.office?'Evidence':'Unknown','Office')}</div>
+    ${r.mail_task?'<p><strong>'+esc(r.mail_task==='Call'?'Email follow-up due':'Reply received')+'</strong> · '+esc(time(r.mail_due))+'</p>':''}
     <strong>${esc(r.band)}</strong><p>${esc(r.signal)}</p>
     <footer><small>${esc(r.outcome||r.opener)} ${r.next_at?' · '+time(r.next_at):''}</small>${act('detail','Review →',r.id)}</footer></article>`).join('')+'</div>':'<p class="panel">No firms match. Try clearing the filters.</p>');
  }
@@ -64,12 +68,13 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
   return `<div class="tp"><div class="tp-intro"><div><small>AUREL GROUP &nbsp; / &nbsp; JANUARY 2027</small><h2>Trade calls</h2><p>Find one problem worth solving. Start with a free Business Performance Review.</p></div>
   <div class="tp-row">${admin?act('screen','Screening desk'):''}${act('refresh','Refresh')}</div></div>
   <div class="tp-head">${metric(items.length,admin?'Firms in research':'My firms')}${metric(count(r=>r.staff>=5),'5+ reported staff')}${metric(count(r=>!!r.office),'Office evidence')}${metric(count(r=>['Clear','Launch hold'].includes(r.gate)),'Active pool screened clear')}${metric(count(r=>r.gate==='Clear'),'Clear to call')}${metric(count(r=>!!r.review_held),'Reviews held')}${admin?metric(count(r=>!!r.proposed),'Proposals')+metric(money(items.reduce((s,r)=>s+Number(r.paid),0)),'Cash received'):''}</div>
-  <div class="tp-row tp-links">${act('mine','My firms')}${act('pilot','Pilot')}${act('due','Due now · '+count(r=>r.next_at&&Date.parse(r.next_at)<=Date.now()))}${act('callbacks','Callbacks · '+count(r=>r.outcome==='Callback'))}${act('ready','Clear to call')}${act('all','Clear filters')}</div>
+  <div class="tp-row tp-links">${act('mine','My firms')}${act('pilot','Pilot')}${act('qualified','Qualified · '+count(actionable))}${act('due','Due now · '+count(due))}${act('callbacks','Callbacks · '+count(r=>r.outcome==='Callback'))}${act('ready','Clear to call')}${act('all','Clear filters')}</div>
+  <p class="hint">Qualified means at least one reason to call in Pilot or January. Unscreened means the phone checks are still due. Research hold means more evidence is needed.</p>
   <details class="tp-guide"><summary>How to use this list and understand size evidence</summary><p>Start on 4 January, or 5 January for Scottish operations. Open only a cleared firm you own and check its number immediately before each call. Display the Aurel callback number. Record objections straight away.</p>
   <p>Headcounts and annual turnover come from the cited period and may exclude subcontractors. A plus sign marks an indicative minimum from the company’s own material. Office evidence may indicate administration, published office hours or business premises. Read the source before assuming a staffed office. A registered address alone does not qualify. No missing value is treated as zero.</p>
   <p>Priority favours evidence of five or more people or £1m annual sales, then operational scale and the strength of the workflow evidence. Initial test groups are balanced by trade, opener and caller. A reserve must first be assigned to an active pool and pass all checks.</p></details>
   <div class="tp-filters"><label>Search<input data-filter="q" value="${esc(filter.q)}" placeholder="Name, town, activity"></label>${choice('Trade','trade',distinct('trade'))}${choice('Scale','size',['5+ reported','10+ reported','2–4 reported','0–1 reported','Team evidence','Office evidence','£1m+ reported','Unknown headcount',...distinct('band')])}
-   ${choice('Pool or stage','batch',['Pilot','January','Reserve','Unworked','Callbacks','Due now','Reviews booked','Reviews held','Proposals','Paid'])}
+   ${choice('Pool or stage','batch',['Pilot','January','Reserve','Qualified','Mail follow-ups','Unworked','Callbacks','Due now','Reviews booked','Reviews held','Proposals','Paid'])}
    ${admin?choice('Caller','owner',['Sam','Neil']):''}${choice('Phone status','gate',distinct('gate'))}${choice('Sort','sort',['Ranked','Staff','Turnover','Next action'])}</div>
   <div id="tp-list">${list()}</div></div>`;
  }
@@ -123,8 +128,8 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
     ${act('history','Activity history',r.id)}<div id="tp-log"></div></div>`);
  }
  function screen(){
-  open('Screening desk',`<div class="tp tp-detail"><p>Download eligible numbers for screening. This includes reserves and rechecks due in the next week. No data is sent to a supplier by Sales Pro.</p>
-   ${act('export','Download numbers only')} <p>${link('121prodata pricing','https://www.121prodata.co.uk/pricing')} · ${link('Results guide','https://www.121prodata.co.uk/getting-started')}</p>
+  open('Screening desk',`<div class="tp tp-detail"><p>Choose a batch for TPS and CTPS screening. Pilot + January includes the pilot and all qualifying January firms. The full list also includes reserves. Research holds are excluded. Rechecks appear one week before expiry. Sales Pro sends nothing to the supplier.</p>
+   ${act('export','Pilot only','pilot')} ${act('export','Pilot + January','active','primary')} ${act('export','Include reserves','all')} <p>${link('121prodata pricing','https://www.121prodata.co.uk/pricing')} · ${link('Results guide','https://www.121prodata.co.uk/getting-started')}</p>
    <p>Choose the returned three-column file. Check the column order against the supplier report. Yes means the number is registered. Unknown, conflicting or missing flags block the entire import.</p>
    <form data-form="tr-screen"><label>Results file<input type="file" name="file" accept=".csv,.txt,.tsv" required></label>
    <label>Column order<select name="order" required><option value="">Confirm from the report</option><option value="tps,ctps">Phone, TPS, CTPS</option><option value="ctps,tps">Phone, CTPS, TPS</option></select></label>
@@ -155,17 +160,18 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    return;
   }
   if(name==='export'&&admin){
-   const lines=await call('numbers');
+   const lines=await call('numbers',{scope:id||'all'});
    if(!lines.length)throw Error('There are no numbers due for screening.');
    if(lines.some(n=>!/^0[1238]\d{9}$/.test(n))||new Set(lines).size!==lines.length)throw Error('Check number formats and duplicates.');
    const url=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain'})),a=document.createElement('a');
-   a.download='Aurel_screen_only_'+lines.length+'.txt';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return;
+   a.download='Aurel_screen_only_'+(id||'all')+'_'+lines.length+'.txt';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);return;
   }
   if(name==='refresh'){await refresh();repaint();return}
   if(name==='next'||name==='back'){page=Math.max(0,Math.min(totalPages-1,page+(name==='next'?1:-1)));update();document.getElementById('tp-list').scrollIntoView({block:'start'});return}
   for(const k in filter)filter[k]=k==='sort'?'Ranked':'';
   if(name==='mine')filter.owner=me;
   if(name==='pilot')filter.batch='Pilot';
+  if(name==='qualified')filter.batch='Qualified';
   if(name==='ready'){filter.gate='Clear';filter.owner=me}
   if(name==='due'||name==='callbacks'){filter.batch=name==='due'?'Due now':'Callbacks';filter.sort='Next action'}
   page=0;repaint();
@@ -186,5 +192,5 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
   }
   close();await refresh();repaint();notify('Saved to Sales Pro');
  }
- return {refresh,clear,render,action,onFilter,submit};
+ return {refresh,clear,render,action,onFilter,submit,mailTasks};
 }
