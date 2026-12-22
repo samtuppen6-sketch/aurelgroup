@@ -61,3 +61,4 @@
 @media(max-width:400px){.topbar .top-actions:before{display:none}.topbar h1:after{content:" · Held";font-size:12px;color:#995123}}
 
 #ops-root .ops-capacity{background:#eff7f6;border-radius:10px;padding:12px 14px;color:#20494b}#ops-root .ops-capacity p{margin:4px 0}
+#ops-root .ops-table{overflow:auto;max-width:100%;margin:8px 0}#ops-root .ops-table table{min-width:0;width:100%;border-collapse:collapse}#ops-root .ops-table :is(td,th){white-space:normal;padding:10px 9px;vertical-align:top;font-size:13px;border-bottom:1px solid #dde6e8;text-align:left;min-width:77px}#ops-root .ops-table td:first-child{min-width:145px;overflow-wrap:anywhere}#ops-root details summary{line-height:1.6}

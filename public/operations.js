@@ -1,3 +1,4 @@
+import {performance as weekly} from './performance.js?v=ops2';
 // Aurel Sales Pro. Server functions derive the operator from the authenticated session.
 import {render as review} from './mail.js?v=ops1';
 import {render as research} from './tender.js?v=ops1';
@@ -5,7 +6,7 @@ import {finance} from './finance.js?v=ops1';
 const when=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'—';
 const cash=v=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:2}).format(Number(v||0));
 const pct=(a,b)=>b?Math.round(a*1000/b)/10+'%':'—';
-const sections={today:'today',inbox:'inbox',evidence:'evidence',drafts:'drafts',money:'money'};
+const sections={performance:'performance',today:'today',inbox:'inbox',evidence:'evidence',drafts:'drafts',money:'money'};
 export function workspace({db,esc,notify,go}){
  let current=null,dirty=false;
  function clear(){current=null;dirty=false}
@@ -32,7 +33,7 @@ export function workspace({db,esc,notify,go}){
   async function today(){
    const s=await api({op:'list'}); if(!live())return;
    const c=s.web_checks||{},w=s.week||{};
-   const routes={named_award:'Named supplier',framework:'Framework',signed:'Signed',bid:'Submitted bid',shortlist:'Shortlisted',unconfirmed:'Pending checks',excluded:'Excluded'};
+   const routes={named_award:'Named suppliers',framework:'Framework places',signed:'Signed',bid:'Submitted bid',shortlist:'Shortlisted',unconfirmed:'Pending checks',excluded:'Excluded'};
    const tasks=s.tasks.map(t=>`<div class="ops-item"><div><strong>${esc(t.name)}</strong><p class="muted">${esc([t.owner,t.task||t.outcome,when(t.reply_at||t.next_at||t.due_at),t.gate].filter(Boolean).join(' · '))}</p></div><button data-open-call="${esc(t.id)}">View brief</button></div>`).join('');
    root.innerHTML=`<div class="row ops-between"><div class="eyebrow">${esc(me)} · ${esc(when(s.asof))} UK</div><button data-nav="today">Refresh</button></div>
     <div class="ops-banner"><div><div class="eyebrow">SALES PRO / OPERATIONS</div><h2>${s.held?'All outreach is on hold':'Review channel permissions'}</h2>
@@ -90,7 +91,7 @@ export function workspace({db,esc,notify,go}){
     await api({op,id:i.id,updated_at:i.updated_at,...(op==='assign'?{owner:i.owner==='Sam'?'Neil':'Sam'}:{})});toast('Internal record updated');await inbox(offset);
    }));
   }
-  try{if(view==='today')await today();else if(view==='inbox')await inbox();else await ({drafts:review,evidence:research,money:finance})[view](root,tools)}catch(e){showError(e)}
+  try{if(view==='today')await today();else if(view==='inbox')await inbox();else await ({performance:weekly,drafts:review,evidence:research,money:finance})[view](root,tools)}catch(e){showError(e)}
  }
  return {start,clear,dirty:()=>dirty};
 }
