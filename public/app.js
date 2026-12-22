@@ -1,7 +1,7 @@
 import {salesKit} from './sales-kit.js?v=20261221d';
 import {conversion} from './conversion.js?v=20261221d';
 import {maildesk} from './maildesk.js?v=20261221d';
-import {intelligence} from './intelligence.js?v=20261222c';
+import {intelligence} from './intelligence.js?v=20261222d';
 import {tradeDesk} from './trade-desk.js?v=20261221e';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 

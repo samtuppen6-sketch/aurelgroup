@@ -32,6 +32,8 @@ click({segment:'campaign_ready'});await wait();
 assert.match(root.innerHTML,/class="ipass">Campaign ready/);
 assert.match(root.innerHTML,/Sending enabled/);
 report.results=[{research_mode:true,company_number:'00000001',legal_name:'<firm>',research_rank:1,staff:12,score:4,lane:'Check contract route',uk_signed:'2026-12-11',kind:'unresolved',notice_url:'https://www.find-tender.service.gov.uk/',ads:[{title:'<role>',url:'javascript:bad',type:'office',basis:'<tag>'}]}];
+report.intel_summary={reviewed:326,sized:150,pending:200,unknown:100,fit:48};
+click({segment:'tradefit'});await wait();assert.match(root.innerHTML,/48 new trade matches/);
 click({segment:'priority49'});await wait();
 assert.equal(requests.at(-1).segment,'priority49');assert.match(root.innerHTML,/Research hold/);assert.match(root.innerHTML,/12 staff/);assert.match(root.innerHTML,/&lt;firm>/);assert.match(root.innerHTML,/Route unconfirmed/);assert.doesNotMatch(root.innerHTML,/javascript:bad|<firm>|<role>|<tag>|NaN|undefined/);
 report.results=[{research_mode:true,legal_name:'Supplier with missing number',notice_url:'https://www.find-tender.service.gov.uk/',lane:'Registration required'}];

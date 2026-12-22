@@ -1,6 +1,6 @@
 // Director-only research. All totals and filtering run on the full server-side cohort.
 const names={headcount:'Headcount',turnover:'Turnover',admin_function:'Admin function',multi_site:'Multiple sites',field_teams:'Field teams',operations_workflow:'Operations',expansion:'Expansion',signed_award:'Signed awards',vacancy:'Job adverts'};
-const research={priority49:'Priority 49',missing277:'Missing 277',top50:'Top 50 for review',sample20:'Audit sample',bigfirms:'Larger firms and groups',award_review:'Manual checks',notice_ids:'Unmatched suppliers',rolling:'New suppliers'};
+const research={priority49:'Priority 49',tradefit:'New trade matches',missing277:'Missing 277',top50:'Top 50 for review',sample20:'Audit sample',bigfirms:'Larger firms and groups',award_review:'Manual checks',notice_ids:'Unmatched suppliers',rolling:'New suppliers'};
 const choices={...research,fit:'Commercial fit',paired:'Fit with both contacts',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
 const readiness={
  fit_phone:'Qualified with phone',screened:'Current screening pass',campaign_ready:'Email campaign ready',
@@ -57,7 +57,7 @@ export function intelligence({db,esc,money,safeUrl}){
    r.careers_result?[r.careers_result,r.careers_checked].filter(Boolean).join(' · '):'',
    r.site_points?'Multiple operating sites confirmed':''
   ].filter(Boolean);
-  const rank=segment==='top50'?r.position_in_list:segment===r.cohort?r.research_rank:null;
+  const rank=['top50','tradefit'].includes(segment)?r.position_in_list:segment===r.cohort?r.research_rank:null;
   return `<details class="ifirm" data-company="${esc(reg||r.notice_url)}"><summary>
    <div><b>${rank?'#'+num(rank)+' · ':''}${esc(r.legal_name)}</b><small>${esc(who)}</small></div>
    <div class="ibadges">${r.score!=null?'<span>'+num(r.score)+' pts</span>':''}${r.office_listed?'<span>Office role</span>':''}${r.field_live?'<span>Field role</span>':''}${r.win_points?'<span>Signed work</span>':''}</div>
@@ -151,6 +151,7 @@ export function intelligence({db,esc,money,safeUrl}){
  <div class="iplan"><b>${(pair/600).toFixed(2)} months</b><p>Potential coverage at 30 new prospects a day over 20 working days.</p><small>For planning only. Research holds and unverified addresses may be included.</small></div></section>
  <div class="iband"><b>Contract research</b>${Object.entries(research).map(([k,label])=>filter(k,label,'ilink')).join(' ')}</div>
  ${Object.hasOwn(research,segment)?'<p><b>'+esc(research[segment])+'</b> · Research only. Priority firms are reviewed first. Unconfirmed contract routes and undated office adverts earn no timing points. No contact permissions change.</p>':''}
+ ${Object.hasOwn(research,segment)&&d.intel_summary?`<div class="iband"><b>Original 326 firms</b>${kpi(d.intel_summary.reviewed,'Registry checks')}${kpi(d.intel_summary.sized,'Staff figures')}${kpi(d.intel_summary.pending,'Notice checks pending')}${kpi(d.intel_summary.unknown,'Routes to confirm')}${filter('tradefit',num(d.intel_summary.fit)+' new trade matches →','ilink')}</div>`:''}
  <section id="ibrowse" tabindex="-1"><div class="ifind"><div><h3>Company evidence</h3><small role="status">${num(d.hits)} results · Expand a firm to review sources</small></div>
  <form id="iquery"><select aria-label="Company segment" id="isegment">${Object.entries(options).map(([v,l])=>`<option value="${v}" ${v===segment?'selected':''}>${l}</option>`).join('')}</select>
  <input id="itext" aria-label="Search by name, number, trade or town" placeholder="Name, number, trade or town" maxlength="100" value="${esc(query)}"><button class="btn" type="submit">Search</button></form></div>
