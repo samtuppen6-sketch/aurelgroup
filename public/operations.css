@@ -1,0 +1,63 @@
+.sidebar{overflow-y:auto;overscroll-behavior:contain}.sidebar .brand{padding-top:22px}.sidebar .nav{display:flex;flex-direction:column;gap:3px}.sidebar .nav button{min-height:40px;padding-block:9px;width:100%}.past-campaigns summary{cursor:pointer;font-size:13px;padding:14px 16px;color:#bcd1da}.past-campaigns[open]{padding-bottom:14px}
+.topbar .live-badge{background:#fff0dc;color:#804315;border:1px solid #f4d4aa}
+#ops-root{--deep:#123446;--ink:#173648;--t:#056859;--edge:#dae4e7;--shade:#f2f7f7;color:var(--ink);font-size:14px;line-height:1.55;min-width:0;overflow-wrap:anywhere;padding-bottom:45px}
+#ops-root [hidden]{display:none!important}
+#ops-root :is(.grid,.stack,.row,.panel,details,form,button,label,.ops-item,.ops-stat,.grid>*,.row>*){min-width:0;max-width:100%;box-sizing:border-box}
+#ops-root.stack,#ops-root .stack{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+#ops-root.stack{gap:20px}
+#ops-root .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+#ops-root .row,#ops-root .ops-item{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#ops-root .ops-item{padding:12px 0;justify-content:space-between;border-top:1px solid var(--edge)}
+#ops-root .ops-item>div:first-child{flex:1 1 13rem}
+#ops-root .ops-between{justify-content:space-between}
+#ops-root .eyebrow{color:var(--t);letter-spacing:.11em;font-size:11px;font-weight:730}
+#ops-root .panel,#ops-root .ops-stat{padding:22px;border:1px solid var(--edge);background:#fff;box-shadow:0 2px 4px #16374605;border-radius:14px;margin:0}
+#ops-root :is(h2,h3,p,h4){margin:0;line-height:1.48}
+#ops-root h2{font-size:19px;letter-spacing:-.025em;font-weight:690}#ops-root h3{font-size:16px}
+#ops-root .muted,#ops-root small{color:#506873;font-size:13px}
+#ops-root .ops-text,#ops-root pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-width:100%}
+#ops-root .warn{background:#fff4df;color:#764514;padding:12px;border-radius:9px}
+#ops-root .empty{color:#506873;padding:21px 14px;border:1px dashed var(--edge);border-radius:10px;text-align:center}
+#ops-root .pill{color:#075b50;background:#ddf6ed;padding:5px 9px;border-radius:7px;font-size:12px;display:inline-flex;white-space:normal;align-self:flex-start}
+#ops-root .ops-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+#ops-root .ops-stat{display:flex;align-items:flex-start;flex-direction:column;justify-content:flex-start;gap:4px;color:var(--deep);text-align:left;font:inherit;font-size:13px}
+#ops-root .ops-stat strong{color:var(--t);font-size:clamp(20px,2vw,30px);font-variant-numeric:tabular-nums;line-height:1.22;letter-spacing:-.04em}
+#ops-root .ops-banner{display:flex;background:linear-gradient(112deg,#102e42,#134945);padding:26px;border-radius:16px;gap:20px;align-items:center;justify-content:space-between;color:#f9ffff}
+#ops-root .ops-banner h2{font-size:clamp(22px,2.45vw,32px);line-height:1.25;margin:9px 0;color:#fff}
+#ops-root .ops-banner p{max-width:620px;color:#e1edef}
+#ops-root .ops-banner .eyebrow{color:#90e8d2}
+#ops-root .ops-round{color:#ffe0ac;border:1px solid #efbd80;border-radius:50px;padding:6px 16px;font-weight:600}
+#ops-root button:not(.ops-stat),#ops-root summary{color:#154153;background:#fff;cursor:pointer;border-radius:9px;border:1px solid #c8d7dc;min-height:42px;padding:9px 13px;font:inherit;font-size:13px;line-height:1.4;font-weight:600;white-space:normal}
+#ops-root button.primary{color:#fff;background:#066658;border-color:#055d50}
+#ops-root button:disabled{opacity:.55;cursor:not-allowed}
+#ops-root button:enabled:hover,#ops-root summary:hover{border-color:var(--t);box-shadow:0 2px 6px #14353d19;cursor:pointer}
+#ops-root button.primary:enabled:hover{background:#095348}
+#ops-root :focus-visible,.sidebar button:focus-visible{outline:3px solid #069e92;outline-offset:3px}
+#ops-root details[open]>summary{margin-bottom:13px}
+#ops-root label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+#ops-root :is(input:not([type=radio]):not([type=checkbox]),select,textarea){display:block;border:1px solid #b8cbd2;background:#fff;color:#142f40;border-radius:9px;min-height:42px;padding:9px 11px;width:100%;max-width:100%;font:inherit;font-size:14px;font-weight:400}
+#ops-root :is(input[type=checkbox],input[type=radio]){width:20px;height:20px;accent-color:var(--t)}
+#ops-root textarea{min-height:108px;resize:vertical}
+#ops-root a{color:#006559;text-decoration:underline}
+#ops-root #money-editor,#ops-root #internal-checks{scroll-margin-top:110px}
+@media(max-width:1140px){#ops-root .grid{grid-template-columns:1fr}#ops-root .ops-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#ops-root .ops-stat,#ops-root .panel{padding:15px}#ops-root .ops-round{display:none}#ops-root .ops-banner{padding:19px}#ops-root .ops-stats{gap:9px}
+#ops-root :is(button:not(.ops-stat),summary,select,input,.primary){min-height:44px}#ops-root input,#ops-root textarea,#ops-root select{font-size:16px!important}
+#ops-root .row{gap:8px}#ops-root .ops-item>button{width:100%}.sidebar .nav button{min-height:44px}.main{min-width:0}}
+
+.ops-menu-close{display:none}
+@media(max-width:760px){
+ .sidebar{top:0;left:0;visibility:hidden;height:100dvh}
+ .sidebar.open{visibility:visible;box-shadow:0 0 0 100vmax #11263755}
+ .sidebar .brand{padding-inline:18px 40px}
+ .ops-menu-close{display:block;position:absolute;top:10px;right:6px;width:44px;height:44px;color:white;background:transparent;font-size:24px;border:0}
+ .topbar{height:auto;min-height:66px;padding:10px 14px;gap:7px}.topbar h1{font-size:17px;line-height:1.18;overflow-wrap:anywhere}
+ .topbar>div:first-child{min-width:0;gap:8px!important}
+ .topbar .eyebrow,.top-actions .avatar,.topbar .live-badge{display:none}
+ .topbar .top-actions{flex:none}.topbar .btn{min-height:44px;padding-inline:11px}
+ .topbar .top-actions:before{content:"Held";font-size:12px;color:#804315;background:#fff1da;padding:4px 7px;border-radius:8px}
+ .content{padding:16px 12px}.ops-stats .ops-stat{padding:12px}
+}
+@media(max-width:400px){.topbar .top-actions:before{display:none}.topbar h1:after{content:" · Held";font-size:12px;color:#995123}}
+
+#ops-root .ops-capacity{background:#eff7f6;border-radius:10px;padding:12px 14px;color:#20494b}#ops-root .ops-capacity p{margin:4px 0}

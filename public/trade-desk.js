@@ -67,7 +67,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
  function render(){
   return `<div class="tp"><div class="tp-intro"><div><small>AUREL GROUP &nbsp; / &nbsp; JANUARY 2027</small><h2>Trade calls</h2><p>Find one problem worth solving. Start with a free Business Performance Review.</p></div>
   <div class="tp-row">${admin?act('screen','Screening desk'):''}${act('refresh','Refresh')}</div></div>
-  <div class="tp-head">${metric(items.length,admin?'Firms in research':'My firms')}${metric(count(r=>r.staff>=5),'5+ reported staff')}${metric(count(r=>!!r.office),'Office evidence')}${metric(count(r=>['Clear','Launch hold'].includes(r.gate)),'Active pool screened clear')}${metric(count(r=>r.gate==='Clear'),'Clear to call')}${metric(count(r=>!!r.review_held),'Reviews held')}${admin?metric(count(r=>!!r.proposed),'Proposals')+metric(money(items.reduce((s,r)=>s+Number(r.paid),0)),'Cash received'):''}</div>
+  <div class="tp-head">${metric(items.length,admin?'Firms in research':'My firms')}${metric(count(r=>r.staff>=5),'5+ reported staff')}${metric(count(r=>!!r.office),'Office evidence')}${metric(count(r=>['Clear','Launch hold'].includes(r.gate)),'Screened · check hold')}${metric(count(r=>r.gate==='Clear'),'Clear to call')}${metric(count(r=>!!r.review_held),'Reviews held')}${admin?metric(count(r=>!!r.proposed),'Proposals')+metric(money(items.reduce((s,r)=>s+Number(r.paid),0)),'Cash received'):''}</div>
   <div class="tp-row tp-links">${act('mine','My firms')}${act('pilot','Pilot')}${act('qualified','Qualified · '+count(actionable))}${act('due','Due now · '+count(due))}${act('callbacks','Callbacks · '+count(r=>r.outcome==='Callback'))}${act('ready','Clear to call')}${act('all','Clear filters')}</div>
   <p class="hint">Qualified means at least one reason to call in Pilot or January. Unscreened means the phone checks are still due. Research hold means more evidence is needed.</p>
   <details class="tp-guide"><summary>How to use this list and understand size evidence</summary><p>Start on 4 January, or 5 January for Scottish operations. Open only a cleared firm you own and check its number immediately before each call. Display the Aurel callback number. Record objections straight away.</p>
@@ -93,7 +93,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    ${r.team_note?'<p>'+esc(r.team_note)+' '+link('Team evidence',r.team_url)+'</p>':''}
    ${r.office?'<p>'+esc(r.office)+' '+link('Office evidence',r.office_url)+'</p>':''}
    <p>${esc(r.sales_note||'No reliable annual sales figure located.')} ${link('Accounts',r.sales_url)}</p>
-   <p class="tp-box">${esc(r.signal)}</p>
+   <p class="tp-box">${r.tender_check?`<b>${esc(r.tender_check.tier.replaceAll("_"," "))} · ${r.tender_check.claim_ok?"Signed work":"Do not imply a win"}</b><br>`:""}${esc(r.signal)}</p>
    <button class="btn" type="button" data-open-kit="${esc(r.id)}">Open playbook, review &amp; proposal</button>
    <p><b>Ask for ${esc(r.role.toLowerCase())}</b></p>
    <p>“Hi, it’s ${esc(me)} from Aurel Group. We help businesses sort out recurring problems that take up time or hold up payment. Have you got a moment?”</p>
@@ -103,7 +103,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    <div class="tp-row"><div id="tp-phone">${available?act('reveal','Check and show number',r.id,'primary'):'Number withheld'}</div>${r.gate==='Do not contact'?'':act('stop','Record objection',r.id,'danger')}</div>
    <hr><p><b>${esc(r.outcome||'Unworked')}</b> ${time(r.next_at)} · ${esc(r.notes||'')}</p>
    ${r.gate==='Do not contact'?'':`<form data-form="tr-outcome" data-id="${r.id}" data-change="${esc(r.changed)}">
-    <label>Outcome<select name="result">${options(['Note','No fit','Wrong number','Closed',...(available?['No answer','Spoke','Callback','Review booked']:[]),...(available||(admin&&r.touched_at)?['Review held']:[]),...(admin&&(available||r.touched_at)?['Proposal','Cash received']:[])],'Note')}</select></label>
+    <label>Outcome<select name="result">${options(['Note','No fit','Wrong number','Closed',...(available?['No answer','Spoke','Callback','Review booked']:[]),...(available||(admin&&r.touched_at)?['Review held']:[]),...(admin&&(available||r.touched_at)?['Proposal']:[])],'Note')}</select></label>
     <div class="inline-grid">
      <label>Contact method<select name="contact_method"><option value="auto">Use outcome</option>${available?'<option value="phone">Phone</option>':''}<option value="email">Email</option><option value="other">Other / admin</option></select></label>
      <label>Conversation held<select name="conversation">${options(['Unknown','Yes','No'],'Unknown')}</select></label>
@@ -113,7 +113,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
     <p class="hint">No answer and Spoke count as calls. Callback and Review booked default to phone. Select Phone for No fit, Wrong number or Closed if you dialled. Notes and later sales stages don’t add a dial.</p>
     <label>What happened and next step<textarea name="note" rows="3" maxlength="1600" placeholder="Record the issue in their words. Avoid unnecessary personal data."></textarea></label>
     <label>Callback or review time · device local time<input name="next" type="datetime-local"></label>
-    ${admin?'<label>Proposal value or total received to date (£)<input name="value" type="number" min="0.01" step="0.01" placeholder="Cumulative amount"></label>':''}
+    ${admin?'<label>Proposal value (£) · record payments in Finance<input name="value" type="number" min="0.01" step="0.01" placeholder="Project fee"></label>':''}
     <button class="btn primary" type="submit">Save outcome</button></form>`}
    ${admin&&r.gate!=='Do not contact'?`<details><summary>Review trading evidence</summary>
     <form data-form="tr-review" data-id="${r.id}" data-change="${esc(r.changed)}">

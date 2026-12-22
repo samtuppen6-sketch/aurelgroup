@@ -8,7 +8,7 @@ export function maildesk({db,esc,notify}){
  const chip=(text,style='')=>`<span class="pill ${style}">${esc(text)}</span>`;
  const empty=(title,text)=>`<div class="empty"><strong>${esc(title)}</strong>${esc(text)}</div>`;
  const queue=m=>m.status==='approved'||m.status==='draft';
- const task=m=>m.task==='Call'||m.task==='Reply';
+ const task=m=>['Call','Reply','Review follow-up','Check screening'].includes(m.task);
  const pageSize=12;
  let data=null,view='tasks',query='',group='',page=0,busy=false,dirty=false,version=0,controller=null;
  const hasChanges=()=>dirty;
@@ -23,7 +23,7 @@ export function maildesk({db,esc,notify}){
    <div class="panel-top"><h3>${esc(b.owner)}</h3>${chip(b.confirmed?'Login confirmed':'First sign-in needed',b.confirmed?'good':'warn')}</div>
    <div class="md-address">${esc(b.email)}</div>
    <div class="md-line"><span>${chip(b.connected?'Gmail connected':'Gmail pending',b.connected?'good':'warn')}</span>
-   <span class="hint">${used} of ${cap} new today</span></div>
+   <span class="hint">${used} of ${cap} messages today</span></div>
    <progress value="${used}" max="${cap}" aria-label="${esc(b.owner)}’s daily allowance"></progress>
    <div class="hint">${b.checked_at?'Last check · '+esc(stamp(b.checked_at)):'No mailbox check yet'}</div>
    ${b.issue?`<p class="md-issue">${esc(b.issue)}</p>`:''}
@@ -33,33 +33,36 @@ export function maildesk({db,esc,notify}){
   </article>`;
  }
  const contacts=()=>data.candidates.filter(c=>data.admin||c.owner===data.operator&&!c.reason);
- const footer=owner=>`<div class="md-foot"><small>Automatic sign-off</small>\n${esc(owner)}\nAurel Group\nIf you would prefer no further emails, please reply and let me know.</div>`;
+ const signature=owner=>'How we use business contact details and your rights\nhttps://aurelgroup.ai/legal/privacy\n\n'+(owner==='Sam'?'Sam Tuppen':'Neil Scanlan')+'\nAurel Group\nIf you would prefer no further emails, please reply and let me know.';
+ const footer=owner=>'<div class="md-foot"><small>Added automatically</small>\n'+esc(signature(owner))+'</div>';
+ const drafts='<button type="button" class="btn" data-nav="drafts">Open email review</button>';
  function overview(){
   const n=data.messages.filter(task).length, q=data.messages.filter(queue).length;
   const items=[['tasks','To-do',n],['contacts','Contacts',contacts().length],['review','Drafts & approval',q],['history','Activity',data.messages.length-q]];
   return `<div class="page-intro"><div><div class="overline">Trade outreach · London time</div>
-   <h2>Mailboxes & follow-ups</h2><p>Each caller has a separate limit of 15 new prospects per working day.</p></div>
+   <h2>Mailboxes & follow-ups</h2><p>Each mailbox has 15 messages per working day, including follow-ups.</p></div>
    ${button('refresh','Refresh')}</div>
-   <div class="callout ${data.enabled===true?'':'warning'}">${data.enabled===true?'<strong>Manual sending enabled.</strong> Each draft needs director approval. Only its owner can send it.':'<strong>Sending paused.</strong> The pilot is phone only. You can prepare drafts here. Sending stays off until the director authorises the campaign after the pilot.'}</div>
+   <div class="callout ${data.enabled===true?'':'warning'}">${data.enabled===true?'<strong>Manual sending enabled.</strong> Each draft needs director approval. Only its owner can send it.':'<strong>Sending paused.</strong> Linked drafts can be reviewed without approving or sending. Calls have independent hold and screening checks.'}</div>
    ${data.admin&&data.mailboxes.some(b=>b.issue?.includes('OAuth client'))?`<details class="panel"><summary>Google connection setup</summary><p>Use the Aurel web application in Google Cloud. Enable Gmail API and register the exact callback below. Set the OAuth client ID and secret in the Sales Pro project's Edge Function secrets, then connect each mailbox from its own login.</p><p><code>https://kfgjlupwiirmaoatgeid.supabase.co/functions/v1/aurel-trade-mail/callback</code></p><p>Use <code>AUREL_GMAIL_CLIENT_ID</code> and <code>AUREL_GMAIL_CLIENT_SECRET</code>. Keep the values in the server console.</p></details>`:''}
+   <div class="actions">${drafts}</div>
    <div class="md-boxes">${data.mailboxes.map(card).join('')}</div>
    <div class="panel"><div class="md-tabs">${items.map(([k,t,v])=>`<button type="button" data-md="tab" data-mid="${k}" aria-pressed="${view===k}">${t} <span>${v}</span></button>`).join('')}</div>
    <div id="md-browser"></div></div>`;
  }
  function browse(){
   const el=root()?.querySelector('#md-browser');if(!el||!data)return;
-  const types={tasks:[['Reply','Replies'],['Call','Calls']],contacts:[['ready','Verified'],['check','Needs checks']],review:[['draft','Drafts'],['approved','Approved']],history:[['sent','Sent'],['replied','Replied'],['opted out','Opted out'],['bounced','Bounced'],['uncertain','Uncertain'],['sending','Sending']]};
-  const tip={tasks:'A reply replaces the call reminder. If there is no reply after three days, open the record to check screening before calling.',contacts:'A company must pass the email checks before its assigned caller can draft a message.',review:'Read the full message and check the recipient before approval. Approving a draft leaves it in the queue.',history:'Review sent messages, replies and delivery issues here. Check Gmail before taking action on an uncertain send.'};
+  const types={tasks:[['Reply','Replies'],['Review follow-up','Follow-up reviews'],['Check screening','Screening checks'],['Call','Calls']],contacts:[['ready','Verified'],['check','Needs checks']],review:[['draft','Drafts'],['approved','Approved']],history:[['sent','Sent'],['replied','Replied'],['opted out','Opted out'],['bounced','Bounced'],['uncertain','Uncertain'],['sending','Sending']]};
+  const tip={tasks:'Review replies first. If an email remains unanswered, choose a follow-up draft or a screened call in Email review.',contacts:'A company must pass the email checks before its assigned caller can draft a message.',review:'Check the exact recipient, evidence and final wording in Email review. Only Sam can approve. Only the assigned owner can send.',history:'Review sent messages, replies and delivery issues here. Check Gmail before taking action on an uncertain send.'};
   el.innerHTML=`<p class="hint">${tip[view]}</p><div class="section-tools"><input class="search" type="search" id="md-search" aria-label="Search records" placeholder="Find a firm, email or caller" value="${esc(query)}">
    <select class="search" id="md-filter" aria-label="Filter by status"><option value="">All statuses</option>${types[view].map(([v,label])=>`<option value="${v}" ${v===group?'selected':''}>${label}</option>`).join('')}</select></div>
    <div id="md-results"></div>`;
   results();
  }
  function candidate(c){
-  const url=data.admin&&link(c.evidence),canDraft=c.owner===data.operator&&!c.reason;
+  const url=data.admin&&link(c.evidence),canDraft=data.enabled===true&&c.owner===data.operator&&!c.reason&&!c.linked;
   return `<li><div class="md-line"><div><strong>${esc(c.name)}</strong> · ${esc(c.owner)}<div class="hint">${esc(c.email)} ${url?` · <a target="_blank" rel="noopener noreferrer" href="${esc(url.href)}">Source ↗</a>`:''}</div></div>
   <div class="actions">${chip(c.reason?'Needs checks':'Verified',c.reason?'warn':'good')}
-  ${c.reason==='Review required'&&data.admin?button('check','Review checks',c.id):''}${canDraft?button('compose','Prepare draft',c.id,'primary'):''}</div></div>
+  ${c.linked?drafts:c.reason==='Review required'&&data.admin&&data.enabled===true?button('check','Review checks',c.id):''}${canDraft?button('compose','Prepare draft',c.id,'primary'):''}</div></div>
   ${c.reason?`<div class="md-issue">${esc(c.reason)}</div>`:''}</li>`;
  }
  function message(m){
@@ -68,14 +71,14 @@ export function maildesk({db,esc,notify}){
   const dates=[m.sent_at?'Sent '+stamp(m.sent_at):'',m.reply_at?'Reply '+stamp(m.reply_at):m.due_at&&m.status==='sent'?'Follow-up '+stamp(m.due_at):''].filter(Boolean);
   const caution=['uncertain','opted out','bounced'].includes(m.status);
   return `<li><div class="md-line"><div><strong>${esc(m.name)}</strong> · ${esc(m.owner)}<div class="hint">${esc(m.email)}</div></div>
-   <div class="actions">${chip(m.status,caution?'bad':m.status==='approved'?'good':'')}${task(m)?chip(m.task==='Call'?'Call due':'Review reply','blue'):''}</div></div>
+   <div class="actions">${chip(m.status,caution?'bad':m.status==='approved'?'good':'')}${task(m)?chip(m.task==='Call'?'Call due':m.task==='Reply'?'Review reply':m.task,'blue'):''}</div></div>
    ${dates.length?`<div class="hint">${esc(dates.join(' · '))}</div>`:''}
    ${m.issue?`<p class="md-issue">${esc(m.issue)}</p>`:''}
    ${m.snippet?`<blockquote>${esc(m.snippet)}</blockquote>`:''}
    ${m.task==='Call'?`<p class="hint">Phone status · ${esc(m.gate||'Check screening')}</p>`:''}
-   <details${queue(m)?' open':''}><summary>${esc(m.subject||'Original email')}</summary><div class="md-text">${esc(m.body)}</div>${queue(m)?footer(m.owner):''}</details>
-   <div class="actions">${task(m)&&view==='tasks'?`${m.firm?`<button type="button" class="btn" data-open-call="${esc(m.firm)}">Open call record</button>`:''}${button('done','Mark reviewed',m.id)}`:''}
-   ${data.admin&&m.status==='draft'?button('approve','Approve draft',m.id,'primary'):''}
+   <details${queue(m)?' open':''}><summary>${esc(m.subject||'Original email')}</summary><div class="md-text">${esc(m.body)}</div>${footer(m.owner)}</details>
+   <div class="actions">${task(m)&&view==='tasks'?`${m.firm?`<button type="button" class="btn" data-open-call="${esc(m.firm)}">Open call record</button>`:''}${['Call','Reply'].includes(m.task)?button('done','Mark reviewed',m.id):drafts}`:''}
+   ${data.admin&&m.status==='draft'?drafts:''}
    ${mine&&m.status==='approved'?button('send','Send now',m.id,'primary',!ready):''}
    ${queue(m)&&(mine||data.admin)?button('discard','Discard',m.id,'danger'):''}</div>
    ${m.status==='draft'&&!data.admin?'<div class="hint">Awaiting director approval.</div>':''}
@@ -88,7 +91,7 @@ export function maildesk({db,esc,notify}){
   const filtered=rows.filter(r=>(!group||group===(view==='contacts'?(r.reason?'check':'ready'):view==='tasks'?r.task:r.status))&&[r.name,r.email,r.owner,r.subject].join(' ').toLocaleLowerCase('en-GB').includes(search));
   const count=filtered.length;page=Math.max(0,Math.min(page,Math.ceil(count/pageSize)-1));
   const first=page*pageSize,last=Math.min(count,first+pageSize);
-  const blanks={tasks:['No open follow-ups','Replies and three-day call reminders will appear here.'],contacts:['No candidates yet','Contacts will appear here when they enter the post-pilot pool.'],review:['No drafts waiting','Saved drafts will appear here for review.'],history:['No activity yet','Delivery updates and replies will appear here.']};
+  const blanks={tasks:['No open follow-ups','Replies, follow-up decisions and screened call reminders will appear here.'],contacts:['No candidates yet','Contacts will appear here when they enter the post-pilot pool.'],review:['No drafts waiting','Saved drafts will appear here for review.'],history:['No activity yet','Delivery updates and replies will appear here.']};
   el.innerHTML=count?`<ul class="mini-list">${filtered.slice(first,last).map(view==='contacts'?candidate:message).join('')}</ul>
    ${count>pageSize?`<div class="md-line"><span class="hint">${first+1}–${last} of ${count}</span><div class="actions">${button('prev','Previous','','',page===0)}${button('next','Next','','',last===count)}</div></div>`:''}`:
    search||group?empty('No matches','Try another search or change the filter.'):empty(...blanks[view]);
@@ -96,6 +99,7 @@ export function maildesk({db,esc,notify}){
  function editor(mode,c){
   const el=root()?.querySelector('#md-browser');if(!el)return;
   const verify=mode==='check';
+  if(!data.enabled||c.linked)return;
   if(verify?(!data.admin||c.reason!=='Review required'):c.owner!==data.operator||c.reason)return;
   const src=verify&&link(c.evidence);
   el.innerHTML=`<form data-md-form="${mode}" data-mid="${esc(c.id)}" autocomplete="off">
@@ -104,9 +108,11 @@ export function maildesk({db,esc,notify}){
   ${verify?`
    <label class="field">Basis for this email<select required name="basis"><option value="">Choose a basis</option><option value="legitimate_interest">Corporate B2B · legitimate interests assessed</option><option value="consent">Consent already documented</option></select></label>
    <label class="field">Evidence link<input type="url" name="evidence" minlength="8" maxlength="600" placeholder="https://" required value="${esc(src?src.href:'')}"></label>
+   <label class="md-confirm"><input required name="recipient_checked" type="checkbox">I independently confirmed current ownership and deliverability of the selected address.</label>
+   <label class="md-confirm"><input required name="purpose_checked" type="checkbox">I checked the intended use, privacy information and timing.</label>
    <label class="md-confirm"><input required name="confirmed" type="checkbox">I checked the address against its source, verified the corporate subscriber and assessment or documented consent, and checked for objections and opt-outs.</label>`:`
    <label class="field">Subject<input required name="subject" minlength="3" maxlength="150"></label>
-   <label class="field">Message<textarea required rows="7" name="body" minlength="30" maxlength="4000" placeholder="Mention a verified detail about the company, ask one relevant question and leave space for the automatic sign-off."></textarea></label>
+   <label class="field">Message<textarea required rows="7" name="body" minlength="30" maxlength="3800" placeholder="Mention a verified detail about the company, ask one relevant question and leave space for the automatic sign-off."></textarea></label>
    ${footer(c.owner)}`}
    <div class="actions"><button class="btn primary" type="submit">${verify?'Save verification':'Save for approval'}</button>${button('cancel','Cancel')}</div></form>`;
   el.querySelector('select,input')?.focus();
@@ -153,13 +159,13 @@ export function maildesk({db,esc,notify}){
   const fields=new FormData(form),get=key=>String(fields.get(key)||'').trim();
   const verify=form.dataset.mdForm==='check';
   if(verify){
-   if(!data.admin||c.reason!=='Review required'||!fields.has('confirmed')||!get('basis'))return;
+   if(!data.enabled||!data.admin||c.reason!=='Review required'||!fields.has('recipient_checked')||!fields.has('purpose_checked')||!fields.has('confirmed')||!get('basis'))return;
    if(!link(get('evidence'))||get('evidence').length>600)return notify('Supply a valid HTTPS evidence link without embedded credentials.',true);
   }else{
    if(c.owner!==data.operator||c.reason)return;
-   if(get('subject').length<3||get('subject').length>150||get('body').length<30||get('body').length>4000)return notify('Use 3–150 characters in the subject and 30–4,000 in the message.',true);
+   if(get('subject').length<3||get('subject').length>150||get('body').length<30||get('body').length>3800)return notify('Use 3–150 characters in the subject and 30–3,800 in the message.',true);
   }
-  const arg=verify?{op:'verify',id,basis:get('basis'),evidence:get('evidence'),confirmed:true}:{op:'draft',id,subject:get('subject'),body:get('body')};
+  const arg=verify?{op:'verify',id,basis:get('basis'),evidence:get('evidence'),confirmed:true,recipient_checked:true,purpose_checked:true}:{op:'draft',id,subject:get('subject'),body:get('body')};
   await run(async v=>{
    await rpc(arg);if(!live(v))return;
    dirty=false;if(!verify)select('review');
@@ -192,17 +198,16 @@ export function maildesk({db,esc,notify}){
    const mine=data.operator===m.owner;
    if(!data.admin&&!mine)return;
    const prompts={
-    approve:data.admin&&m.status==='draft'&&`Approve this draft from ${m.owner} to ${m.email}? It will stay in the queue for manual sending.`,
-    done:task(m)&&`Mark this ${m.task.toLowerCase()} task for ${m.name} as reviewed? This closes the reminder only.`,
+    done:['Reply','Call'].includes(m.task)&&`Mark this ${m.task.toLowerCase()} task for ${m.name} as reviewed? This closes the reminder only.`,
     discard:queue(m)&&`Discard the unsent draft to ${m.email}?`,
-    send:mine&&m.status==='approved'&&data.enabled===true&&box?.confirmed&&box.connected&&Number(box.used)<Number(box.limit)&&`Send this approved message now?\n\nFrom ${box.email}\nTo ${m.email}\n\n${m.subject}\n\n${m.body}`
+    send:mine&&m.status==='approved'&&data.enabled===true&&box?.confirmed&&box.connected&&Number(box.used)<Number(box.limit)&&`Send this approved message now?\n\nFrom ${box.email}\nTo ${m.email}\n\n${m.subject}\n\n${m.body}\n\n${signature(m.owner)}\n\nCheck the inbox and calendar again before confirming.`
    };
    if(!Object.hasOwn(prompts,op)||!prompts[op]||!window.confirm(prompts[op]))return;
    if(op==='send'){
     try{await edge(op,id)}catch(err){if(live(v))await status(v);throw err}
    }else await rpc({op,id});
    if(!live(v))return;
-   notify(({approve:'Approved and queued.',send:'Message sent.',discard:'Draft discarded.',done:'Reminder closed.'})[op]);
+   notify(({send:'Message sent.',discard:'Draft discarded.',done:'Reminder closed.'})[op]);
    await status(v);
   });
  }
@@ -220,3 +225,4 @@ export function maildesk({db,esc,notify}){
  }
  return {render,start,clear,hasChanges};
 }
+
