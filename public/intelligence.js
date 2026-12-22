@@ -1,8 +1,13 @@
 // Director-only research. All totals and filtering run on the full server-side cohort.
 const names={headcount:'Headcount',turnover:'Turnover',admin_function:'Admin function',multi_site:'Multiple sites',field_teams:'Field teams',operations_workflow:'Operations',expansion:'Expansion',signed_award:'Signed awards',vacancy:'Job adverts'};
 const choices={fit:'Commercial fit',paired:'Fit with both contacts',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
+const readiness={
+ fit_phone:'Qualified with phone',screened:'Current screening pass',campaign_ready:'Email campaign ready',
+ research_hold:'Qualified on research hold',promoted:'Added to screening',original317:'Initial review batch',
+ email_published:'Published email',email_verified:'Verified inbox',email_unverified:'Unverified email',email_invalid:'Invalid email',mx_ok:'Mail routing confirmed'
+};
 const num=x=>Number(x||0).toLocaleString('en-GB');
-const percent=(v,total)=>total?Math.round(v*100/total):0;
+const percent=(v,total)=>total?Math.round((v||0)*100/total):0;
 const stamp=t=>t?new Date(t).toLocaleString('en-GB',{timeZone:'Europe/London',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'Awaiting first run';
 export function intelligence({db,esc,money,safeUrl}){
  let report=null, segment='fit', query='', offset=0, version=0, timer, failure=false;
@@ -12,15 +17,35 @@ export function intelligence({db,esc,money,safeUrl}){
  const meter=(n,total)=>`<div class="imeter"><i style="width:${Math.min(100,percent(n,total))}%"></i></div>`;
  const card=(s,t,n,d)=>filter(s,`<span>${t}</span><strong>${num(n)}</strong><small>${d}</small>`,'icard');
  const source=(url,title)=>{const u=safeUrl(url);return u==='#'?'':`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`};
- const signal=(k)=>names[k]||k;
+ const signal=k=>Object.hasOwn(names,k)?names[k]:k;
+ function checks(r){
+  const links=[source(r.phone_url,'Phone source'),source(r.email_url,'Email source')].filter(Boolean);
+  const searches=(Array.isArray(r.search_links)?r.search_links:[])
+    .filter(x=>typeof x?.label==='string'&&x.label.trim()&&typeof x.url==='string')
+    .map(x=>source(x.url,x.label)).filter(Boolean);
+  const show=(label,value)=>value?`<p><b>${label}</b> ${esc(value)}</p>`:'';
+  const fields=[
+   show('Research review',r.review_note),
+   show('Inbox status',r.email_check),
+   show('Suggested contact',r.route_role),
+   show('Latest lookup',r.last_lookup),
+   links.length?`<div class="isources">${links.join(' ')}</div>`:''
+  ].join('');
+  if(!fields&&!searches.length)return '';
+  return `<div class="ichecks">${fields?`<div>${fields}</div>`:''}
+   ${searches.length?`<div class="isearch"><b>Check other sources</b>
+   <small>Confirm the business name and location before relying on a match.</small>
+   <div class="isources">${searches.join(' ')}</div></div>`:''}</div>`;
+ }
  function company(r){
  const badges=r.reasons.map(k=>`<span>${esc(signal(k))}</span>`).join('')||'<small>Evidence pending</small>';
  const links=[...new Map(r.evidence.map(e=>[e.source,source(e.source,signal(e.kind)+(e.priority?'':' · historical'))])).values()];
  const notes=[r.identity_note,r.email_review,r.phone_review,r.mail_note,r.phone_note,r.check_headcount?'Conflicting staff figures. Recheck the filing.':'',r.staff||r.why_now,r.award?'Award · '+r.award:'',...(r.context||[]).map(x=>x.claim),r.finding,r.last_at?'Website check · '+stamp(r.last_at)+' · '+String(r.outcome).replaceAll('_',' '):''].filter(Boolean);
  const dir=(r.people||[]).map(p=>[p.name,p.role].filter(Boolean).join(' · ')).join(' / ');
  const change=Object.entries(r.growth||{}).filter(([k,v])=>k.endsWith('_growth_pct')&&v!=null).map(([k,v])=>`${k.startsWith('turnover')?'Turnover':'Headcount'} ${Number(v)>0?'+':''}${Number(v).toFixed(1)}%`);
- return `<details class="ifirm" data-company="${esc(r.company_number)}"><summary><div><b>${esc(r.legal_name)}</b><small>${esc([r.trade,r.location].filter(Boolean).join(' · '))}</small></div><div class="ibadges">${badges}</div><div>${mark(r.has_phone,'Phone')} ${mark(r.has_email,'Email')}</div><span class="igate">${esc(r.gate||'Research hold')}</span></summary>
+ return `<details class="ifirm" data-company="${esc(r.company_number)}"><summary><div><b>${esc(r.legal_name)}</b><small>${esc([r.trade,r.location].filter(Boolean).join(' · '))}</small></div><div class="ibadges">${badges}</div><div>${mark(r.has_phone,'Phone')} ${mark(r.has_email,'Email')}${r.campaign_ready===true?'<small class="ipass">Campaign ready</small>':''}</div><span class="igate${r.gate==='Clear'?' ipass':''}">${esc(r.gate||'Research hold')}</span></summary>
  <div class="ifacts"><p>${esc(['No. '+r.company_number,r.period?'Accounts to '+r.period:null,r.employees!=null?num(r.employees)+' staff':null,r.turnover!=null?money(r.turnover)+' turnover':null,...change,r.pool,r.owner_name].filter(Boolean).join(' · '))}</p>
+ ${checks(r)}
  ${notes.map(x=>`<p>${esc(x)}</p>`).join('')}
  ${dir?`<p><b>Registered officers</b> ${esc(dir)} ${source(r.officer_source,'Register')}</p>`:''}
  <div class="isources">${links.join(' ')}</div></div></details>`;
@@ -33,29 +58,71 @@ export function intelligence({db,esc,money,safeUrl}){
  return `<div class="iworker"><span><b>${esc(w.label)}</b><small>${esc(stamp(w.finished))}</small></span><span class="istatus ${issue||!w.active?'warn':''}">${label}</span></div>`;
  }).join('');
  }
+
+ // Research, call clearance and mail eligibility are separate server-side checks.
+ function stages(d){
+  const t=d.totals;
+  const stage=(key,label,count,detail)=>filter(key,`<span>${label}</span><strong>${num(count)}</strong><small>${detail}</small>`,'istage');
+  const item=(key,label,n,cls='')=>filter(key,`<span>${label}</span><b>${num(n)} <i aria-hidden="true">→</i></b>`,'iitem '+cls);
+  const sent=d.sending===true;
+  const sample=t.original317_total?`${num(t.original317)} of ${num(t.original317_total)} reviewed`:`${num(t.original317)} reviewed`;
+  return `<section class="istages" aria-label="Prospect readiness">
+   ${stage('fit','Commercially qualified',t.fit,`${num(t.single_reason)} with one signal`)}
+   ${stage('fit_phone','Phone on file',t.fit_phone,`${percent(t.fit_phone,t.fit)}% of qualified firms`)}
+   ${stage('screened','Screening passed',t.screened,'Current TPS and CTPS checks')}
+   ${stage('ready','Cleared to call',t.ready,`${num(t.pilot_ready)} of ${num(t.pilot)} pilot firms`)}
+  </section>
+  <div class="iroutes">
+   <section>
+    <div class="igroup"><h3>Call preparation</h3>${filter('all',num(t.firms)+' firms in scope →','ilink')}</div>
+    <p class="inote">A phone number can be on file while identity checks, screening or the launch date still hold a call.</p>
+    ${item('research_hold','Qualified on research hold',t.research_hold)}
+    ${item('phone','Qualified without a phone',t.need_phone)}
+    ${item('promoted','Added to the screening queue',t.promoted)}
+    ${item('pending','Awaiting screening across all pools',t.pending)}
+    <div class="itrace">${filter('original317','Initial batch · '+sample+' →','ilink')}<small>${num(t.launch_hold)} waiting on launch · ${num(t.blocked)} blocked in the call queue</small></div>
+   </section>
+   <section>
+    <div class="igroup"><h3>Email preparation</h3><span class="istatus${sent?'':' warn'}">${sent?'Sending enabled':'Sending paused'}</span></div>
+    <p class="inote">A published address and a working mail domain still need an inbox check. Each count covers qualified firms.</p>
+    <div class="imail">
+     ${item('email_published','Published',t.email_published)}
+     ${item('mx_ok','Mail routing',t.mx_ok)}
+     ${item('email_unverified','Unverified',t.email_unverified)}
+     ${item('email_verified','Verified',t.email_verified)}
+     ${item('email_invalid','Invalid',t.email_invalid)}
+     ${item('email','Missing',t.need_email)}
+    </div>
+    ${item('campaign_ready','Email campaign ready',t.campaign_ready,'iqualified')}
+    <small>Approved January email contacts with a connected owner. Call screening and sending are separate.</small>
+   </section>
+  </div>`;
+ }
  function render(){
  if(!report)return `<div class="panel">${failure?'Could not load the director dashboard.':'Loading enrichment…'} ${failure?'<button class="btn" type="button" data-intel-refresh>Retry</button>':''}</div>`;
  const d=report,t=d.totals,u=d.pipeline,open=t.original-t.resolved, pair=t.inventory, short=Math.max(0,600-pair),mix=d.mix||{},top=Math.max(1,...Object.values(mix));
+ const extended=Object.keys(readiness).every(key=>Number.isFinite(t[key]));
+ const options=extended?{...choices,...readiness}:choices;
  const kpi=(n,title)=>`<div><b>${num(n)}</b><span>${title}</span></div>`;
  const track=(s,n,total,label)=>filter(s,`<div><b>${label}</b><span>${num(n)} <small>· ${percent(n,total)}%</small></span></div>${meter(n,total)}`,'itrack');
  return `<div class="intel"><div class="ihead"><div><h2>January intelligence</h2><span>UK trades · ${esc(stamp(d.asof))} London · Updates every 5 min</span></div><button class="btn" type="button" data-intel-refresh>↻ Refresh</button></div>
  ${failure?'<div class="iwarn" role="alert">Showing the last successful update. Refresh to retry.</div>':''}
- <section class="ihero"><div><div class="ikicker">POST-PILOT PROSPECTS</div><div class="ibig">${num(pair)} <span>/ 600</span></div><p>Commercial fit with phone and email on file</p>${meter(pair,600)}
- <div class="ifoot"><span>${short?num(short)+' more to reach one month':'One-month target reached'}</span>${filter('inventory','Review firms →')}</div></div>
- <div class="iplan"><b>${(pair/600).toFixed(2)} months</b><p>Potential coverage at 30 new prospects a day over 20 working days.</p><small>Excludes the pilot. Contacts still need verification and screening.</small></div></section>
- <div class="icards">${card('all','January firms',t.firms,num(u.staged)+' in the wider research pool')}${card('fit','Commercial fit',t.fit,num(t.single_reason)+' with one reason')}${card('pending','Awaiting screening',t.pending,'In the call queue')}${card('ready','Cleared for calls',t.ready,num(t.pilot_ready)+' of '+num(t.pilot)+' pilot firms')}</div>
+ ${extended?stages(d):`<div class="icards">${card('all','January firms',t.firms,num(u.staged)+' in the wider research pool')}${card('fit','Commercial fit',t.fit,num(t.single_reason)+' with one reason')}${card('pending','Awaiting screening',t.pending,'In the call queue')}${card('ready','Cleared for calls',t.ready,num(t.pilot_ready)+' of '+num(t.pilot)+' pilot firms')}</div>`}
  <div class="iband"><b>Last 24 hours</b>${kpi(u.discovered,'Discovered')}${kpi(u.checked,'Filings checked')}${kpi(t.new_fit,'Newly qualified')}${kpi(t.new_signals,'New reasons')}</div>
- <div class="igrid"><section><h3>Contact coverage</h3>
- ${track('phone',t.phone,t.firms,'Phone on file')}${track('email',t.email,t.firms,'Email on file')}${track('paired',t.fit_paired,t.fit,'Fit with both')}
- <p class="inote">Select phone or email to see qualifying firms missing that detail. ${num(t.unassigned)} phones are outside the call queue.</p>
+ <div class="igrid"><section><h3>Contact gaps</h3>
+ ${track('phone',t.need_phone,t.fit,'Missing phone')}${track('email',t.need_email,t.fit,'Missing email')}${track('paired',t.fit_paired,t.fit,'Both contacts found')}
+ <p class="inote">Shares of qualified firms. Across all ${num(t.firms)} firms, ${num(t.phone)} have a phone and ${num(t.email)} have an email. ${num(t.unassigned)} phones are outside the call queue.</p>
  <h3>Original contact gaps</h3>${track('resolved',t.resolved,t.original,'Both details found')}<p>${num(t.reviewed)} of ${num(t.original)} reviewed. ${num(t.gap_email)} need an email, ${num(t.gap_phone)} a phone and ${num(t.gap_both)} both.</p>${filter('open','Review '+num(open)+' remaining →','ilink')}</section>
- <section><h3>Why call?</h3><p class="inote">One reason qualifies a business. Firms can appear in several rows.</p>
+ <section><h3>Reasons to call</h3><p class="inote">One reason qualifies a business. Firms can appear in several rows.</p>
  ${Object.entries(names).sort((a,b)=>(mix[b[0]]||0)-(mix[a[0]]||0)).map(([k,l])=>filter(k,`<span>${l}</span>${meter(mix[k]||0,top)}<b>${num(mix[k])}</b>`,'ibar')).join('')}
  <div class="ifoot">${filter('officers',num(t.officers)+' with directors','ilink')}${filter('growth',num(t.growth)+' with growth data','ilink')}</div></section>
  <section><h3>Enrichment jobs</h3>${workers(d)}<p class="inote">Last completed run in UK time. ${num(u.assessed)} filings checked overall, ${num(u.extracted)} with figures extracted.</p>
- <div class="ihold">${d.outbound?'Email sending enabled in settings':'Email sending off'} · ${num(t.blocked)} blocked in call queue</div></section></div>
- <section id="ibrowse"><div class="ifind"><div><h3>Company evidence</h3><small>${num(d.hits)} results · Expand a firm to review sources</small></div>
- <form id="iquery"><select aria-label="Company segment" id="isegment">${Object.entries(choices).map(([v,l])=>`<option value="${v}" ${v===segment?'selected':''}>${l}</option>`).join('')}</select>
+ <div class="ihold">${num(u.staged)} in the wider research pool</div></section></div>
+ <section class="ihero"><div><div class="ikicker">POST-PILOT CONTACT COVERAGE</div><div class="ibig">${num(pair)} <span>/ 600</span></div><p>Qualified firms with both contacts on file</p>${meter(pair,600)}
+ <div class="ifoot"><span>${short?num(short)+' more for the planning target':'Planning target reached'}</span>${filter('inventory','Review firms →')}</div></div>
+ <div class="iplan"><b>${(pair/600).toFixed(2)} months</b><p>Potential coverage at 30 new prospects a day over 20 working days.</p><small>For planning only. Research holds and unverified addresses may be included.</small></div></section>
+ <section id="ibrowse" tabindex="-1"><div class="ifind"><div><h3>Company evidence</h3><small role="status">${num(d.hits)} results · Expand a firm to review sources</small></div>
+ <form id="iquery"><select aria-label="Company segment" id="isegment">${Object.entries(options).map(([v,l])=>`<option value="${v}" ${v===segment?'selected':''}>${l}</option>`).join('')}</select>
  <input id="itext" aria-label="Search by name, number, trade or town" placeholder="Name, number, trade or town" maxlength="100" value="${esc(query)}"><button class="btn" type="submit">Search</button></form></div>
  ${d.results.map(company).join('')||'<p>No companies match this view.</p>'}
  <div class="ifoot"><button class="btn" type="button" data-ipage="-20" ${!offset?'disabled':''}>Previous</button><span>${d.hits?num(offset+1)+'–'+num(offset+d.results.length)+' of '+num(d.hits):'0 firms'}</span><button class="btn" type="button" data-ipage="20" ${offset+20>=d.hits?'disabled':''}>Next</button></div>
@@ -74,7 +141,7 @@ export function intelligence({db,esc,money,safeUrl}){
  }catch{if(seq!==version||!shown())return;failure=true;if(jump)report=null}
  const root=shown();if(!root)return;
  root.innerHTML=render();for(const n of root.querySelectorAll('.ifirm'))if(keep.has(n.dataset.company))n.open=true;
- if(jump)document.getElementById('ibrowse')?.scrollIntoView({block:'start'});
+ if(jump){const browse=document.getElementById('ibrowse');browse?.focus({preventScroll:true});browse?.scrollIntoView({block:'start'})}
  function recheck(){if(version!==seq||!shown())return;if(document.hidden||document.activeElement?.closest('#iquery')||document.getElementById('itext')?.value!==query&&report)timer=setTimeout(recheck,30000);else refresh()}
  timer=setTimeout(recheck,300000);
  }
