@@ -1,4 +1,4 @@
-import {workspace} from './operations.js?v=ops2';
+import {workspace} from './operations.js?v=ops3';
 const opViews=['today','inbox','drafts','evidence','money','performance'];
 const personalViews=['today','inbox','drafts','evidence','trades','kit','mailboxes'];
 import {salesKit} from './sales-kit.js?v=20261221d';

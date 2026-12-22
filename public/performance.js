@@ -10,6 +10,23 @@ export async function performance(root,{api,esc,panel,toast,cash,setDirty}){
    <p class="muted">${esc(p.notes)}</p>
    ${p.pages?.length?`<details><summary>Top pages and selected queries</summary>${columns(['Page','Clicks','Impressions'],p.pages)}${columns(['Query','Clicks','Impressions'],p.queries)}<p class="muted">Selected data only. A search query cannot be assigned to a specific visitor.</p></details>`:''}</div>`;
  }
+ function quality(q){
+  if(!q)return '';
+  const {index:i,jobs:j,web,roles,candidates}=q;
+  const source=(url,label)=>{
+   try {const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password)return '<a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">'+esc(label)+'</a>'} catch{}
+   return esc(label);
+  };
+  return panel('Enrichment checks','These feeds can overlap. Confirm the employer, date and live advert before using a hiring signal. This view never approves outreach.',
+   '<div class="stack"><div><strong>Job index</strong><p>'+i.ads+' adverts from '+i.employers+' employers · '+i.dated+' dated · '+i.matched+' matched to firms.</p>'+
+   '<details><summary>Possible employer matches ('+i.possibles+')</summary><p class="muted">Recent legal or trading names after removing company suffixes. Check the registration number first. Up to 15 shown.</p>'+
+   (candidates.map(x=>'<p>'+source(x.source_url,x.employer+' · '+x.role_title)+' · '+esc(x.posted_on)+'<br>Check against '+esc(x.possible)+'</p>').join('')||'<p>No additional name matches to check.</p>')+'</details></div>'+
+   '<div><strong>Company vacancies</strong><p>'+j.ads+' live listings at '+j.firms+' firms · '+j.identified+' recognised in research · '+j.known+' in the main CRM. '+j.dates+' listings have posting dates. '+j.recent+' posted in the past 30 days and checked in the past week.</p>'+
+   '<details><summary>Check source adverts</summary><p class="muted">Up to 60 shown, dated listings first. An undated page may be a standing recruitment page.</p>'+
+   roles.map(x=>'<div class="ops-item"><strong>'+esc(x.legal_name||x.reg)+'</strong> · '+esc(x.reg)+(x.linked?'':' · Research only')+'<br>'+source(x.url,x.role_title)+'<br><small>Posted '+esc(x.posted||'date unknown')+' · Checked '+esc(x.checked||'date unknown')+'</small></div>').join('')+'</details></div>'+
+   '<details><summary>Website errors and identity checks</summary><p class="muted">Latest result per firm, up to 15 groups. Repeat checks include any firm checked more than once.</p>'+
+   columns(['Status','Reason','Firms','Repeat checks'],web.map(x=>[x.outcome.replaceAll('_',' '),x.issue,x.n,x.repeated]))+'</details></div>');
+ }
  async function show(){
  const d=await api({op:'list'}),costs=d.costs, research=costs.filter(x=>x.category==='Research'),routes=sum(research,'routes');
  root.innerHTML=`<div class="row ops-between"><span class="eyebrow">Weekly review · Director</span><button data-nav="performance">Refresh</button></div>
@@ -17,6 +34,7 @@ export async function performance(root,{api,esc,panel,toast,cash,setDirty}){
  `<a href="https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Faurelgroup.ai%2F" target="_blank" rel="noopener noreferrer">Open Search Console</a>
  <details><summary>Add a 28-day snapshot</summary><form class="stack" data-log="save_search"><div class="grid">${field('Last complete day','end_day','date','required max="'+d.date+'"')}${field('Clicks','clicks')}${field('Impressions','impressions')}${field('Average position','avg_pos','number','min="0.01" step="0.01" required')}</div>${note}<button class="primary">Record figures</button></form></details>`)}
  ${panel('Trade outcomes by group','Distinct firms on the call board. Counts are cumulative. A reply still needs human review.',columns(['Group','Firms','Emailed','Replies','Reviews held','Proposals','Paid'],d.groups.map(g=>[g.cohort,g.firms,g.mailed,g.replies,g.reviews,g.proposals,g.customers])))}
+ ${quality(d.quality)}
  ${panel('Cost and time · 13 weeks','Enter one weekly total per owner and category. Shared costs should only be recorded once.',
  `<div>${costs.length?(sum(costs,'mins')/60).toFixed(1)+' hours · '+cash(sum(costs,'spend'))+' recorded spend · '+(routes?cash(sum(research,'spend')/routes)+' research spend per validated route · '+(sum(research,'mins')/routes).toFixed(1)+' min per route':'No new routes logged'):'No time or expenses recorded.'}</div>
  <details><summary>Record or replace a weekly total</summary><form data-log="save_cost" class="stack"><div class="grid">${field('Week beginning Monday','week_start','date','required max="'+d.date+'"')}<label>Owner<select name="owner"><option>Sam</option><option>Neil</option></select></label><label>Category<select name="category">${['CRM upkeep','Research','Screening','Website','Sales admin','Delivery'].map(t=>'<option>'+t+'</option>').join('')}</select></label>

@@ -1,4 +1,4 @@
-import {performance as weekly} from './performance.js?v=ops2';
+import {performance as weekly} from './performance.js?v=ops3';
 // Aurel Sales Pro. Server functions derive the operator from the authenticated session.
 import {render as review} from './mail.js?v=ops1';
 import {render as research} from './tender.js?v=ops1';
