@@ -1,6 +1,7 @@
 // Director-only research. All totals and filtering run on the full server-side cohort.
 const names={headcount:'Headcount',turnover:'Turnover',admin_function:'Admin function',multi_site:'Multiple sites',field_teams:'Field teams',operations_workflow:'Operations',expansion:'Expansion',signed_award:'Signed awards',vacancy:'Job adverts'};
-const choices={fit:'Commercial fit',paired:'Fit with both contacts',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
+const research={priority49:'Priority 49',missing277:'Missing 277',top50:'Top 50 for review',sample20:'Audit sample',bigfirms:'Larger firms and groups',award_review:'Manual checks',notice_ids:'Unmatched suppliers',rolling:'New suppliers'};
+const choices={...research,fit:'Commercial fit',paired:'Fit with both contacts',all:'All January firms',inventory:'Post-pilot pairs',open:'Original gaps remaining',resolved:'Original gaps filled',pending:'Awaiting screening',ready:'Cleared for calls',pilot:'Pilot',new:'Newly qualified',signals:'New reasons',phone:'Missing phone',email:'Missing email',officers:'Directors found',growth:'Comparable accounts',...names};
 const readiness={
  fit_phone:'Qualified with phone',screened:'Current screening pass',campaign_ready:'Email campaign ready',
  research_hold:'Qualified on research hold',promoted:'Added to screening',original317:'Initial review batch',
@@ -37,7 +38,34 @@ export function intelligence({db,esc,money,safeUrl}){
    <small>Confirm the business name and location before relying on a match.</small>
    <div class="isources">${searches.join(' ')}</div></div>`:''}</div>`;
  }
+ function awardRow(r){
+  const reg=r.company_number;
+  const route=({standalone:'Individual award',call_off:'Framework call-off',framework_place:'Framework place',shared:'Shared award',unresolved:'Route unconfirmed',award_only:'Signature unconfirmed',excluded:'Excluded',superseded:'Superseded'})[r.kind]||'Route unconfirmed';
+  const rows=(r.ads||[]).map(j=>`<p>${source(j.url,j.title)} · ${esc([j.type,j.method?'Match '+j.method:'Check employer',j.posted||'Date unknown',j.live===true?'Listed at last check':'Check availability'].join(' · '))}<br>${esc(j.basis)}</p>`).join('');
+  const links=[[r.notice_url,'Notice'],[r.ref_url,'Cross-check'],[reg?'https://find-and-update.company-information.service.gov.uk/company/'+reg:null,'Companies House'],[r.filing_url,'Accounts'],[r.careers_url,'Employer'],[r.sites_url,'Offices'],[r.group_url,'Group'],[r.trade_source,'Trade evidence']].filter(([url])=>url).map(([url,label])=>source(url,label)).join(' ');
+  const who=[r.trade,r.town,reg].filter(Boolean).join(' · ');
+  const notes=[
+   r.supplier&&r.supplier!==r.legal_name?'Supplier in notice · '+r.supplier:'',
+   [r.company_status,r.company_type,r.live_sic?.join(', '),r.registry_checked?'Registry check '+stamp(r.registry_checked):''].filter(Boolean).join(' · '),
+   r.group_review,r.issue,
+   r.period_end?['Accounts to '+r.period_end,r.filing_result,r.filing_checked?'Checked '+stamp(r.filing_checked):''].filter(Boolean).join(' · '):r.filing_result,
+   r.title, r.buyer?'Buyer · '+r.buyer:'',
+   reg?[r.uk_signed?'Signed '+r.uk_signed:r.reported_date?'Reported date '+r.reported_date+' (check pending)':'Signature unknown',route,r.contract_end?'Published end '+r.contract_end:''].filter(Boolean).join(' · '):'',
+   r.notice_amount!=null?'Published value · '+(r.currency==='GBP'?money(r.notice_amount):num(r.notice_amount)+' '+(r.currency||'currency unknown'))+'. May cover multiple suppliers or years. Supplier revenue unknown.':'',
+   r.scope_detail,r.evidence_note,r.note,r.audit?'Supplier audit · '+r.audit:'',
+   r.source_checked?'Source checked '+stamp(r.source_checked):'',
+   r.careers_result?[r.careers_result,r.careers_checked].filter(Boolean).join(' · '):'',
+   r.site_points?'Multiple operating sites confirmed':''
+  ].filter(Boolean);
+  const rank=segment==='top50'?r.position_in_list:segment===r.cohort?r.research_rank:null;
+  return `<details class="ifirm" data-company="${esc(reg||r.notice_url)}"><summary>
+   <div><b>${rank?'#'+num(rank)+' · ':''}${esc(r.legal_name)}</b><small>${esc(who)}</small></div>
+   <div class="ibadges">${r.score!=null?'<span>'+num(r.score)+' pts</span>':''}${r.office_listed?'<span>Office role</span>':''}${r.field_live?'<span>Field role</span>':''}${r.win_points?'<span>Signed work</span>':''}</div>
+   <div>${r.staff!=null?num(r.staff)+' staff':'Staff unknown'}<small>${esc(r.lane)}</small></div><span class="igate">Research hold</span></summary>
+   <div class="ifacts">${notes.map(n=>'<p>'+esc(n)+'</p>').join('')}${rows}<div class="isources">${links}</div></div></details>`;
+ }
  function company(r){
+ if(r.research_mode)return awardRow(r);
  const badges=r.reasons.map(k=>`<span>${esc(signal(k))}</span>`).join('')||'<small>Evidence pending</small>';
  const links=[...new Map(r.evidence.map(e=>[e.source,source(e.source,signal(e.kind)+(e.priority?'':' · historical'))])).values()];
  const notes=[r.identity_note,r.email_review,r.phone_review,r.mail_note,r.phone_note,r.check_headcount?'Conflicting staff figures. Recheck the filing.':'',r.staff||r.why_now,r.award?'Award · '+r.award:'',...(r.context||[]).map(x=>x.claim),r.finding,r.last_at?'Website check · '+stamp(r.last_at)+' · '+String(r.outcome).replaceAll('_',' '):''].filter(Boolean);
@@ -121,6 +149,8 @@ export function intelligence({db,esc,money,safeUrl}){
  <section class="ihero"><div><div class="ikicker">POST-PILOT CONTACT COVERAGE</div><div class="ibig">${num(pair)} <span>/ 600</span></div><p>Qualified firms with both contacts on file</p>${meter(pair,600)}
  <div class="ifoot"><span>${short?num(short)+' more for the planning target':'Planning target reached'}</span>${filter('inventory','Review firms →')}</div></div>
  <div class="iplan"><b>${(pair/600).toFixed(2)} months</b><p>Potential coverage at 30 new prospects a day over 20 working days.</p><small>For planning only. Research holds and unverified addresses may be included.</small></div></section>
+ <div class="iband"><b>Contract research</b>${Object.entries(research).map(([k,label])=>filter(k,label,'ilink')).join(' ')}</div>
+ ${Object.hasOwn(research,segment)?'<p><b>'+esc(research[segment])+'</b> · Research only. Priority firms are reviewed first. Unconfirmed contract routes and undated office adverts earn no timing points. No contact permissions change.</p>':''}
  <section id="ibrowse" tabindex="-1"><div class="ifind"><div><h3>Company evidence</h3><small role="status">${num(d.hits)} results · Expand a firm to review sources</small></div>
  <form id="iquery"><select aria-label="Company segment" id="isegment">${Object.entries(options).map(([v,l])=>`<option value="${v}" ${v===segment?'selected':''}>${l}</option>`).join('')}</select>
  <input id="itext" aria-label="Search by name, number, trade or town" placeholder="Name, number, trade or town" maxlength="100" value="${esc(query)}"><button class="btn" type="submit">Search</button></form></div>
