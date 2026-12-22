@@ -17,6 +17,23 @@ export function maildesk({db,esc,notify}){
  function clear(){
   ++version;controller?.abort();controller=null;data=null;view='tasks';query='';group='';page=0;busy=dirty=false;
  }
+ function automation(b){
+  const a=b.automation;
+  if(a?.configured!==true)return '<p class="md-issue">Automatic delivery settings unavailable. Refresh to check.</p>';
+  const held=data.enabled!==true||a.held!==false;
+  const reason=a.blocked||(!b.confirmed?'Sign in to Sales Pro first.':!b.connected?'Connect Gmail to use this mailbox.':Number(b.used)>=Number(b.limit)?'Daily limit reached.':'');
+  const state=held?'On hold':reason?'Blocked':'Active';
+  const count=(n,label)=>(Number.isSafeInteger(n)&&n>=0?n:'—')+' '+label+(n===1?'':'s');
+  const tz=a.timezone==='Europe/London'?'London time':a.timezone;
+  const windowLabel=a.window&&tz?esc(a.window)+' '+esc(tz):'Window unavailable';
+  return `<section aria-label="${esc(b.owner)} automatic delivery">
+   <div class="md-line"><strong>Automatic delivery</strong>${chip(state,held||reason?'warn':'good')}</div>
+   <div class="hint">${windowLabel} · UK working days</div>
+   ${reason?`<div class="md-issue">${esc(reason)}</div>`:''}
+   <div class="md-line">${chip(count(a.review,'draft')+' to approve')}${chip(count(a.pending,'first email')+' pending')}${chip(count(a.followups,'follow-up')+' pending')}</div>
+   <div class="hint">${a.last_check&&stamp(a.last_check)?'Last automation check · '+esc(stamp(a.last_check)):'No automation check yet'}</div>
+  </section>`;
+ }
  function card(b){
   const mine=b.owner===data.operator, used=Number(b.used)||0, cap=Number(b.limit)||15;
   return `<article class="panel">
@@ -27,6 +44,7 @@ export function maildesk({db,esc,notify}){
    <progress value="${used}" max="${cap}" aria-label="${esc(b.owner)}’s daily allowance"></progress>
    <div class="hint">${b.checked_at?'Last check · '+esc(stamp(b.checked_at)):'No mailbox check yet'}</div>
    ${b.issue?`<p class="md-issue">${esc(b.issue)}</p>`:''}
+   ${automation(b)}
    ${mine?`<div class="actions">${button('connect',b.connected?'Reconnect Google':'Connect Google','',b.connected?'':'primary',!b.confirmed)}${button('sync','Sync replies','','',!b.connected)}</div>
    <div class="hint">Only connect your own Aurel account. Google access lets Sales Pro check replies and send approved messages.</div>`:
    `<p class="hint">${esc(b.owner)} ${!b.confirmed?'needs to sign in to Sales Pro.':!b.connected?'needs to connect Gmail from this page.':'manages this connection.'}</p>`}
@@ -40,10 +58,14 @@ export function maildesk({db,esc,notify}){
   const n=data.messages.filter(task).length, q=data.messages.filter(queue).length;
   const items=[['tasks','To-do',n],['contacts','Contacts',contacts().length],['review','Drafts & approval',q],['history','Activity',data.messages.length-q]];
   return `<div class="page-intro"><div><div class="overline">Trade outreach · London time</div>
-   <h2>Mailboxes & follow-ups</h2><p>Each mailbox has 15 messages per working day, including follow-ups.</p></div>
+   <h2>Mailboxes & follow-ups</h2><p>Follow-ups count towards each mailbox’s daily limit.</p></div>
    ${button('refresh','Refresh')}</div>
-   <div class="callout ${data.enabled===true?'':'warning'}">${data.enabled===true?'<strong>Manual sending enabled.</strong> Each draft needs director approval. Only its owner can send it.':'<strong>Sending paused.</strong> Linked drafts can be reviewed without approving or sending. Calls have independent hold and screening checks.'}</div>
+   <div class="callout ${data.enabled===true?'':'warning'}">${data.enabled===true?'<strong>Sending enabled.</strong> Sam must approve each message or sequence. Automatic delivery requires its own approval.':'<strong>Sending paused.</strong> Connecting Gmail and reviewing drafts will not release emails. Calls stay subject to their own hold and screening checks.'}</div>
    ${data.admin&&data.mailboxes.some(b=>b.issue?.includes('OAuth client'))?`<details class="panel"><summary>Google connection setup</summary><p>Use the Aurel web application in Google Cloud. Enable Gmail API and register the exact callback below. Set the OAuth client ID and secret in the Sales Pro project's Edge Function secrets, then connect each mailbox from its own login.</p><p><code>https://kfgjlupwiirmaoatgeid.supabase.co/functions/v1/aurel-trade-mail/callback</code></p><p>Use <code>AUREL_GMAIL_CLIENT_ID</code> and <code>AUREL_GMAIL_CLIENT_SECRET</code>. Keep the values in the server console.</p></details>`:''}
+   <details><summary>How automatic delivery works</summary>
+    <p>Each mailbox can send one approved message per 10-minute cycle during its working hours. First emails and separately approved follow-ups must go out within 24 hours of approval.</p>
+    <p>If Sam approves both emails, the follow-up is due after 72 hours, moved to a working day. It expires 24 hours after the due time. Both emails count towards the daily limit. Replies, bookings, objections or changed evidence stop the sequence. Check other conversations and the calendar. Pause the sequence in Draft review if anything changes.</p>
+   </details>
    <div class="actions">${drafts}</div>
    <div class="md-boxes">${data.mailboxes.map(card).join('')}</div>
    <div class="panel"><div class="md-tabs">${items.map(([k,t,v])=>`<button type="button" data-md="tab" data-mid="${k}" aria-pressed="${view===k}">${t} <span>${v}</span></button>`).join('')}</div>
@@ -52,7 +74,7 @@ export function maildesk({db,esc,notify}){
  function browse(){
   const el=root()?.querySelector('#md-browser');if(!el||!data)return;
   const types={tasks:[['Reply','Replies'],['Review follow-up','Follow-up reviews'],['Check screening','Screening checks'],['Call','Calls']],contacts:[['ready','Verified'],['check','Needs checks']],review:[['draft','Drafts'],['approved','Approved']],history:[['sent','Sent'],['replied','Replied'],['opted out','Opted out'],['bounced','Bounced'],['uncertain','Uncertain'],['sending','Sending']]};
-  const tip={tasks:'Review replies first. If an email remains unanswered, choose a follow-up draft or a screened call in Email review.',contacts:'A company must pass the email checks before its assigned caller can draft a message.',review:'Check the exact recipient, evidence and final wording in Email review. Only Sam can approve. Only the assigned owner can send.',history:'Review sent messages, replies and delivery issues here. Check Gmail before taking action on an uncertain send.'};
+  const tip={tasks:'Review replies first. Check automatic follow-ups in Email review. For manual sequences, choose a follow-up draft or a screened call.',contacts:'A company must pass the email checks before its assigned caller can draft a message.',review:'Check the recipient, evidence and wording in Email review. Only Sam can approve. The assigned owner sends manual emails.',history:'Review sent messages, replies and delivery issues here. Check Gmail before taking action on an uncertain send.'};
   el.innerHTML=`<p class="hint">${tip[view]}</p><div class="section-tools"><input class="search" type="search" id="md-search" aria-label="Search records" placeholder="Find a firm, email or caller" value="${esc(query)}">
    <select class="search" id="md-filter" aria-label="Filter by status"><option value="">All statuses</option>${types[view].map(([v,label])=>`<option value="${v}" ${v===group?'selected':''}>${label}</option>`).join('')}</select></div>
    <div id="md-results"></div>`;
@@ -67,22 +89,24 @@ export function maildesk({db,esc,notify}){
  }
  function message(m){
   const mine=data.operator===m.owner,box=data.mailboxes.find(b=>b.owner===m.owner);
-  const ready=data.enabled===true&&mine&&box?.connected===true&&box.confirmed===true&&Number(box.used)<Number(box.limit);
+  const ready=m.automatic!==true&&data.enabled===true&&mine&&box?.connected===true&&box.confirmed===true&&Number(box.used)<Number(box.limit);
   const dates=[m.sent_at?'Sent '+stamp(m.sent_at):'',m.reply_at?'Reply '+stamp(m.reply_at):m.due_at&&m.status==='sent'?'Follow-up '+stamp(m.due_at):''].filter(Boolean);
   const caution=['uncertain','opted out','bounced'].includes(m.status);
   return `<li><div class="md-line"><div><strong>${esc(m.name)}</strong> · ${esc(m.owner)}<div class="hint">${esc(m.email)}</div></div>
    <div class="actions">${chip(m.status,caution?'bad':m.status==='approved'?'good':'')}${task(m)?chip(m.task==='Call'?'Call due':m.task==='Reply'?'Review reply':m.task,'blue'):''}</div></div>
    ${dates.length?`<div class="hint">${esc(dates.join(' · '))}</div>`:''}
+   ${m.automatic===true?`<div class="md-line">${chip('Automatic sequence','blue')}${task(m)&&view==='tasks'&&!['Call','Reply'].includes(m.task)?'':drafts}</div>`:''}
+   ${m.auto_note?`<p class="hint">${esc(m.auto_note)}</p>`:''}
    ${m.issue?`<p class="md-issue">${esc(m.issue)}</p>`:''}
    ${m.snippet?`<blockquote>${esc(m.snippet)}</blockquote>`:''}
    ${m.task==='Call'?`<p class="hint">Phone status · ${esc(m.gate||'Check screening')}</p>`:''}
    <details${queue(m)?' open':''}><summary>${esc(m.subject||'Original email')}</summary><div class="md-text">${esc(m.body)}</div>${footer(m.owner)}</details>
    <div class="actions">${task(m)&&view==='tasks'?`${m.firm?`<button type="button" class="btn" data-open-call="${esc(m.firm)}">Open call record</button>`:''}${['Call','Reply'].includes(m.task)?button('done','Mark reviewed',m.id):drafts}`:''}
    ${data.admin&&m.status==='draft'?drafts:''}
-   ${mine&&m.status==='approved'?button('send','Send now',m.id,'primary',!ready):''}
+   ${mine&&m.automatic!==true&&m.status==='approved'?button('send','Send now',m.id,'primary',!ready):''}
    ${queue(m)&&(mine||data.admin)?button('discard','Discard',m.id,'danger'):''}</div>
-   ${m.status==='draft'&&!data.admin?'<div class="hint">Awaiting director approval.</div>':''}
-   ${mine&&m.status==='approved'&&!ready?`<div class="hint">${!data.enabled?'Sending is paused.':!box?.connected?'Connect Gmail first.':'Check your mailbox status and daily limit.'}</div>`:''}</li>`;
+   ${m.status==='draft'&&m.automatic!==true&&!data.admin?'<div class="hint">Awaiting director approval.</div>':''}
+   ${mine&&m.automatic!==true&&m.status==='approved'&&!ready?`<div class="hint">${!data.enabled?'Sending is paused.':!box?.connected?'Connect Gmail first.':'Check your mailbox status and daily limit.'}</div>`:''}</li>`;
  }
  function results(){
   const el=root()?.querySelector('#md-results');if(!el||!data)return;
@@ -200,7 +224,7 @@ export function maildesk({db,esc,notify}){
    const prompts={
     done:['Reply','Call'].includes(m.task)&&`Mark this ${m.task.toLowerCase()} task for ${m.name} as reviewed? This closes the reminder only.`,
     discard:queue(m)&&`Discard the unsent draft to ${m.email}?`,
-    send:mine&&m.status==='approved'&&data.enabled===true&&box?.confirmed&&box.connected&&Number(box.used)<Number(box.limit)&&`Send this approved message now?\n\nFrom ${box.email}\nTo ${m.email}\n\n${m.subject}\n\n${m.body}\n\n${signature(m.owner)}\n\nCheck the inbox and calendar again before confirming.`
+    send:mine&&m.automatic!==true&&m.status==='approved'&&data.enabled===true&&box?.confirmed&&box.connected&&Number(box.used)<Number(box.limit)&&`Send this approved message now?\n\nFrom ${box.email}\nTo ${m.email}\n\n${m.subject}\n\n${m.body}\n\n${signature(m.owner)}\n\nCheck the inbox and calendar again before confirming.`
    };
    if(!Object.hasOwn(prompts,op)||!prompts[op]||!window.confirm(prompts[op]))return;
    if(op==='send'){

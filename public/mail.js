@@ -1,4 +1,4 @@
-// Aurel Sales Pro · draft review. This module cannot send, schedule or release outreach.
+// Aurel Sales Pro · exact-copy review. The server checks eligibility and holds before approving any delivery.
 export async function render(root,{api,me,toast,openFirm}){
  const admin=me==='Sam'
  const el=(tag,cls='',value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!=null)n.textContent=value;return n}
@@ -28,23 +28,45 @@ export async function render(root,{api,me,toast,openFirm}){
   const box=panel(),top=row();top.append(pill(t.task),el('strong','',t.name),pill(t.owner))
   box.append(top,wrap(small(t.recipient)),wrap(el('strong','',t.subject)))
   const exact=el('details');exact.append(el('summary','','View final email'),wrap(el('p','',t.preview)));box.append(exact)
+  if(t.automatic===true)top.append(pill('Automatic sequence'))
+  if(t.auto_note)box.append(wrap(small(t.auto_note)))
   if(t.issue)box.append(el('p','warn',t.issue))
   if(t.due_at)box.append(small('Review due '+new Date(t.due_at).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time'))
   const checked=check('I checked the inbox, other conversations and calendar for responses, bookings and objections.')
   const act=(name,op,note,extra=()=>({}),cls='')=>guard(name,b=>{
     if(!checked[0].checked){toast('Check the inbox and calendar first.');return}
-    if(op==='approve'&&!window.confirm('Approve the exact recipient, subject and copy shown? Sending remains a separate action.'))return
+    if(op==='approve'&&!window.confirm('Approve the exact recipient, subject and copy shown for manual sending? The mailbox owner must send this email.'))return
+    if(op==='approve_auto'){
+     if(data.held!==false||!admin||t.automatic===true||!t.approval||t.auto_allowed!==true)return
+     const sequence=t.is_followup?'one follow-up within 24 hours':'the first email within 24 hours and one follow-up after 72 hours if unanswered'
+     if(!window.confirm('Approve automatic delivery to '+t.recipient+' from '+t.owner+'’s mailbox?\n\nThis approves '+sequence+', during UK working hours and subject to final checks.\n\nConfirm the exact copy and that you checked the inbox, other conversations and calendar for replies, bookings and objections.'))return
+    }
     change({id:t.id,op,confirmed:true,checked_inbox_calendar:true,...extra()},note,b)
   },cls)
-  if(!data.held&&t.task==='Review follow-up'){
+  if(!data.held&&t.automatic!==true&&t.task==='Review follow-up'){
    const sub=textInput('text',t.follow_subject),copy=area(t.follow_body),preview=wrap(small(''))
    sub.maxLength=150;const sync=()=>preview.textContent=copy.value.trim()+suffix(t.owner);sync();copy.oninput=sync
    box.append(field('Follow-up subject',sub),field('Follow-up copy',copy),preview,checked[1])
    const choices=row();choices.append(act('Create review draft','follow','Draft ready for separate approval.',()=>({subject:sub.value,body:copy.value}),'primary'),act('Choose call review instead','call','Call subject to screening and release.'));box.append(choices)
   } else if(!data.held&&admin&&['draft','approved'].includes(t.status)){
    box.append(checked[1])
-   if(t.approval)box.append(wrap(el('p','',t.preview)),act('Approve exact copy','approve','Approved for separate manual action.',()=>({approval:t.approval}),'primary'))
-   else if(t.status==='draft')box.append(small('Refresh the evidence and reply checks before approving.'))
+   if(t.automatic!==true){
+    if(t.approval){
+     box.append(wrap(el('p','',t.preview)),act('Approve for manual sending','approve','Approved for separate manual action.',()=>({approval:t.approval}),'primary'))
+     if(data.held===false&&t.auto_allowed===true&&t.recipient&&t.subject&&t.preview&&
+        (t.is_followup===true||t.is_followup===false&&t.follow_subject?.trim()&&t.follow_body?.trim())){
+      const child=t.is_followup
+      const auto=el('details')
+      auto.append(el('summary','',child?'Review automatic delivery of this follow-up':'Review automatic delivery of both emails'))
+      auto.append(small('Delivery is limited to UK working hours. Approval for this '+(child?'follow-up':'first email')+' expires after 24 hours.'))
+      if(!child)auto.append(small('One follow-up can go out after 72 hours, in the next working window, if there is no response and the evidence is unchanged.'),
+       wrap(el('strong','',t.follow_subject)),wrap(el('p','',t.follow_body+suffix(t.owner))))
+      auto.append(small('Pause the sequence if you see a reply, booking or objection in another conversation.'),
+       act(child?'Approve automatic follow-up':'Approve both for automatic delivery','approve_auto','Automatic delivery approved, subject to final checks.',()=>({approval:t.approval,follow_subject:child?null:t.follow_subject,follow_body:child?null:t.follow_body})))
+      box.append(auto)
+     }
+    }else if(t.status==='draft')box.append(small('Refresh the evidence and reply checks before approving.'))
+   }
    box.append(act('Discard unsent draft','discard','Draft discarded.'))
   }
   const stop=row(),why=choice(['Booking','Fresh reply','Out of office','Manual stop','Different contact'].map(v=>[v,v]))
@@ -110,8 +132,8 @@ export async function render(root,{api,me,toast,openFirm}){
  }
  function show(){
   view.replaceChildren()
-  const top=panel(),tags=row();tags.append(pill(data.held?'Outreach held':'Manual approval'),pill(data.total+' linked drafts'),pill(data.decisions+' recipient decisions'))
-  top.append(tags,el('h2','','Email review'),small('First email → 72 hours, moved to a working day → review a follow-up or choose a screened call. After a follow-up, allow three working days. Replies, bookings and objections must stop the sequence.'))
+  const top=panel(),tags=row();tags.append(pill(data.held?'Outreach held':'Director approval'),pill(data.total+' linked drafts'),pill(data.decisions+' recipient decisions'))
+  top.append(tags,el('h2','','Email review'),small('Sam can approve manual sending or automatic delivery. After 72 hours, a pre-approved follow-up can go out on a UK working day. Otherwise, review the follow-up or choose a screened call. Allow three working days after a follow-up. Replies, bookings and objections must stop the sequence.'))
   if(data.held)top.append(small('Saving a revision keeps it outside the sending queue. No release, approval or scheduling is available.'))
   view.append(top)
   if(data.tasks.length){view.append(el('h3','','Messages needing attention'));for(const t of data.tasks)view.append(taskCard(t))}

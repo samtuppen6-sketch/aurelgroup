@@ -1,6 +1,6 @@
 import {performance as weekly} from './performance.js?v=ops3';
 // Aurel Sales Pro. Server functions derive the operator from the authenticated session.
-import {render as review} from './mail.js?v=ops1';
+import {render as review} from './mail.js?v=seq1';
 import {render as research} from './tender.js?v=ops1';
 import {finance} from './finance.js?v=ops1';
 const when=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'—';

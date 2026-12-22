@@ -1,9 +1,9 @@
-import {workspace} from './operations.js?v=ops3';
+import {workspace} from './operations.js?v=seq1';
 const opViews=['today','inbox','drafts','evidence','money','performance'];
 const personalViews=['today','inbox','drafts','evidence','trades','kit','mailboxes'];
 import {salesKit} from './sales-kit.js?v=20261221d';
 import {conversion} from './conversion.js?v=20261221d';
-import {maildesk} from './maildesk.js?v=ops1';
+import {maildesk} from './maildesk.js?v=seq1';
 import {intelligence} from './intelligence.js?v=ops1';
 import {tradeDesk} from './trade-desk.js?v=ops1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
