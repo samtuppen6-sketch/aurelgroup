@@ -79,7 +79,7 @@ export function intelligence({db,esc,money,safeUrl}){
     ${item('research_hold','Qualified on research hold',t.research_hold)}
     ${item('phone','Qualified without a phone',t.need_phone)}
     ${item('promoted','Added to the screening queue',t.promoted)}
-    ${item('pending','Awaiting screening across all pools',t.pending)}
+    ${item('pending','Awaiting screening · pilot and January',t.pending)}
     <div class="itrace">${filter('original317','Initial batch · '+sample+' →','ilink')}<small>${num(t.launch_hold)} waiting on launch · ${num(t.blocked)} blocked in the call queue</small></div>
    </section>
    <section>
