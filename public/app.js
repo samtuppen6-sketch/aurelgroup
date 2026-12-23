@@ -1,13 +1,21 @@
+import {commercial} from './commercial.js?v=run1';
+import {delivery} from './delivery.js?v=run1';
+import {executive} from './executive.js?v=run1';
+import {profile} from './profile.js?v=run1';
+import {phonePlan} from './phone-plan.js?v=run1';
+import {rehearsal} from './rehearsal.js?v=run1';
+const toolsByView=new Map(Object.entries({commercial,delivery,executive,profile,phoneplan:phonePlan,practice:rehearsal}));
+let workspaceTool;
 import {januaryReview} from './january.js?v=con1';
-import {conversationDesk} from './conversations.js?v=con1';
-import {workspace} from './operations.js?v=con1';
+import {conversationDesk} from './conversations.js?v=run1';
+import {workspace} from './operations.js?v=run1';
 const opViews=['today','inbox','drafts','evidence','money','performance'];
-const personalViews=['today','january','conversations','inbox','drafts','evidence','trades','kit','mailboxes'];
+const personalViews=['profile','delivery','phoneplan','practice','today','january','conversations','inbox','drafts','evidence','trades','kit','mailboxes'];
 import {salesKit} from './sales-kit.js?v=20261221d';
 import {conversion} from './conversion.js?v=20261221d';
 import {maildesk} from './maildesk.js?v=seq1';
 import {intelligence} from './intelligence.js?v=ops1';
-import {tradeDesk} from './trade-desk.js?v=con1';
+import {tradeDesk} from './trade-desk.js?v=run1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 
 const config=window.AUREL_CONFIG||{};
@@ -22,12 +30,12 @@ const money=(v)=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',
 const date=(v)=>v?new Date(v).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):'—';
 const short=(v,n=70)=>String(v||'').length>n?String(v).slice(0,n)+'…':String(v||'');
 const pill=(v)=>`<span class="pill ${['qualified','approved','sent','replied','engaged','contract_won','done'].includes(v)?'good':['failed','cancelled','lost','disqualified'].includes(v)?'bad':['discovered','draft','researching','open'].includes(v)?'warn':'blue'}">${esc((v||'—').replaceAll('_',' '))}</span>`;
-const icon=(name)=>({conversations:'◍',performance:'▥',today:'◉',inbox:'↳',drafts:'▤',evidence:'◇',money:'£',kit:'◇',conversion:'▤',mailboxes:'✉',intelligence:'▥',trades:'◈',dashboard:'▦',companies:'▤',outreach:'✉',tasks:'☑',pipeline:'◫',calls:'◷',research:'⌕',settings:'⚙'}[name]||'▣');
+const icon=(name)=>({executive:'◫',profile:'◎',commercial:'▧',delivery:'✓',phoneplan:'☎',conversations:'◍',performance:'▥',today:'◉',inbox:'↳',drafts:'▤',evidence:'◇',money:'£',kit:'◇',conversion:'▤',mailboxes:'✉',intelligence:'▥',trades:'◈',dashboard:'▦',companies:'▤',outreach:'✉',tasks:'☑',pipeline:'◫',calls:'◷',research:'⌕',settings:'⚙'}[name]||'▣');
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.sidebar.open'))document.querySelector('.ops-menu-close').click()});
-const nav=[['today','Today'],['january','January review'],['conversations','Conversations'],['inbox','Website enquiries'],['evidence','Tender evidence'],['drafts','Draft review'],['trades','Trade calls'],['mailboxes','Mailboxes & tasks'],['money','Finance'],['performance','Weekly review'],['conversion','Conversion'],['intelligence','Enrichment'],['kit','Sales playbook'],['dashboard','Other campaigns'],['companies','Prospect search'],['outreach','Original drafts'],['tasks','Tasks & replies'],['pipeline','Original opportunities'],['calls','Booked calls'],['research','Discovery'],['settings','Settings']];
+const nav=[['today','Today'],['executive','Executive'],['january','January review'],['profile','Company profiles'],['conversations','Conversations'],['commercial','Proposals & billing'],['delivery','My delivery'],['phoneplan','Phone plan'],['inbox','Website enquiries'],['evidence','Tender evidence'],['drafts','Draft review'],['trades','Trade calls'],['mailboxes','Mailboxes & tasks'],['money','Finance'],['performance','Weekly review'],['conversion','Conversion'],['intelligence','Enrichment'],['kit','Sales playbook'],['dashboard','Other campaigns'],['companies','Prospect search'],['outreach','Original drafts'],['tasks','Tasks & replies'],['pipeline','Original opportunities'],['calls','Booked calls'],['research','Discovery'],['settings','Settings']];
 const stages=['discovery','call_booked','audit_proposed','audit_won','auditing','pilot_proposed','pilot_running','contract_proposed','contract_won','lost'];
 const T=['aurel_companies','aurel_contacts','aurel_research','aurel_outreach','aurel_inbound','aurel_tasks','aurel_opportunities','aurel_activities','aurel_discovery_runs','aurel_settings','aurel_members'];
-let state={session:null,member:null,view:({'#january':'january','#conversations':'conversations','#performance':'performance','#today':'today','#trades':'trades','#money':'money','#drafts':'drafts','#inbox':'inbox','#evidence':'evidence','#enrichment':'intelligence','#playbook':'kit','#conversion':'conversion','#mailboxes':'mailboxes'})[location.hash]||'today',query:'',filter:'all',data:{},busy:false};
+let state={session:null,member:null,view:({'#executive':'executive','#commercial':'commercial','#delivery':'delivery','#profile':'profile','#phoneplan':'phoneplan','#practice':'practice','#january':'january','#conversations':'conversations','#performance':'performance','#today':'today','#trades':'trades','#money':'money','#drafts':'drafts','#inbox':'inbox','#evidence':'evidence','#enrichment':'intelligence','#playbook':'kit','#conversion':'conversion','#mailboxes':'mailboxes'})[location.hash]||'today',query:'',filter:'all',data:{},busy:false};
 const rows=(table)=>state.data[table]||[];
 const co=(id)=>rows('aurel_companies').find(x=>x.id===id)||{};
 const contact=(id)=>rows('aurel_contacts').find(x=>x.id===id)||{};
@@ -50,15 +58,16 @@ let kitId;
 let january;
 let conversations;
 const ops=workspace({db,esc,notify,go});
-function clearExtras(){january?.stop();january=null;conversations?.stop();conversations=null;ops.clear();kit.clear();report.clear();mailroom.clear();kitId=undefined;}
-function allowLeave(){return !(january?.dirty()||conversations?.dirty()||ops.dirty()||kit.hasChanges()||mailroom.hasChanges())||confirm('Leave this page and discard unsaved changes?')}
+function clearExtras(){workspaceTool?.stop();workspaceTool=null;january?.stop();january=null;conversations?.stop();conversations=null;ops.clear();kit.clear();report.clear();mailroom.clear();kitId=undefined;}
+function allowLeave(){return !(workspaceTool?.dirty()||january?.dirty()||conversations?.dirty()||ops.dirty()||kit.hasChanges()||mailroom.hasChanges())||confirm('Leave this page and discard unsaved changes?')}
 const intel=intelligence({db,esc,money,safeUrl});
 const desk=tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody});
-function shell(){return `<div class="shell"><aside class="sidebar" id="sidebar"><button type="button" class="ops-menu-close" data-action="menu" aria-label="Close navigation">×</button><div class="brand">AUREL<small>SALES PRO / INTELLIGENCE</small></div><nav class="nav" aria-label="Sales Pro">${nav.slice(0,13).filter(([id])=>state.member?.role!=='caller'||personalViews.includes(id)).map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}${state.member?.role==='caller'?'':`<details class="past-campaigns" ${nav.slice(13).some(([id])=>id===state.view)?'open':''}><summary>Other tools</summary>${nav.slice(13).filter(([id])=>state.member?.role!=='caller'||personalViews.includes(id)).map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}</details>`}</nav><div class="sidebar-foot"><strong>Aurel Group</strong>Commercial Growth Intelligence<br>Private · Outreach held</div></aside><main class="main"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn mobile-menu" aria-label="Open navigation" data-action="menu">☰</button><div><div class="eyebrow">Business Development</div><h1>${esc(nav.find(x=>x[0]===state.view)?.[1]||'Sales Pro')}</h1></div></div><div class="top-actions"><span class="live-badge">● OUTREACH HELD</span><span class="avatar">${state.member?.role==='caller'?'NS':'ST'}</span><button type="button" data-action="logout" class="btn">Sign out</button></div></header><div class="content" id="content">${body()}</div></main></div>`}
+function shell(){return `<div class="shell"><aside class="sidebar" id="sidebar"><button type="button" class="ops-menu-close" data-action="menu" aria-label="Close navigation">×</button><div class="brand">AUREL<small>SALES PRO / INTELLIGENCE</small></div><nav class="nav" aria-label="Sales Pro">${nav.slice(0,18).filter(([id])=>state.member?.role!=='caller'||personalViews.includes(id)).map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}${state.member?.role==='caller'?'':`<details class="past-campaigns" ${nav.slice(18).some(([id])=>id===state.view)?'open':''}><summary>Other tools</summary>${nav.slice(18).filter(([id])=>state.member?.role!=='caller'||personalViews.includes(id)).map(([id,label])=>`<button data-nav="${id}" class="${state.view===id?'active':''}"><span style="font-size:19px;width:20px;text-align:center">${icon(id)}</span>${label}</button>`).join('')}</details>`}</nav><div class="sidebar-foot"><strong>Aurel Group</strong>Commercial Growth Intelligence<br>Private · Outreach held</div></aside><main class="main"><header class="topbar"><div style="display:flex;gap:12px;align-items:center"><button class="btn mobile-menu" aria-label="Open navigation" data-action="menu">☰</button><div><div class="eyebrow">Business Development</div><h1>${esc(nav.find(x=>x[0]===state.view)?.[1]||(state.view==='practice'?'Practice deal':'Sales Pro'))}</h1></div></div><div class="top-actions"><span class="live-badge">● OUTREACH HELD</span><span class="avatar">${state.member?.role==='caller'?'NS':'ST'}</span><button type="button" data-action="logout" class="btn">Sign out</button></div></header><div class="content" id="content">${body()}</div></main></div>`}
 function intro(kicker,title,desc,actions=''){return `<div class="page-intro"><div><div class="overline">${esc(kicker)}</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div><div class="actions">${actions}</div></div>`}
 function metric(label,value,hint){return `<div class="stat"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="hint">${esc(hint)}</div></div>`}
 function companyTable(items){return !items.length?empty('No matching companies','Run discovery or add an organisation. Only real records appear here.'):table(['Company','Sector / location','Qualification','Contact','Next step',''],items.map(x=>{const c=byCo('aurel_contacts',x.id);return `<tr><td><a href="#" data-action="company" data-id="${x.id}">${esc(x.trading_name||x.legal_name)}</a><div class="small muted">${esc(x.company_number||'Manual prospect')}</div></td><td>${esc(x.sector)}<div class="small muted">${esc(x.location||'Unknown')}</div></td><td>${pill(x.status)}<div class="small muted">Fit ${x.fit_score}/100</div></td><td>${c.length} contact${c.length===1?'':'s'}</td><td>${esc(short(x.opportunity_hypothesis||'Research and qualify',58))}</td><td><button class="btn" data-action="company" data-id="${x.id}">Open</button></td></tr>`}).join(''))}
 function body(){
+ if(toolsByView.has(state.view))return '<div id="ops-root" class="stack"><p role="status">Opening workspace…</p></div>';
  if(state.view==='january')return '<div id="ops-root" class="stack"><p role="status">Loading January review…</p></div>';
  if(state.view==='conversations')return '<div id="ops-root" class="stack"><p role="status">Loading conversations…</p></div>';
  if(opViews.includes(state.view))return '<div id="ops-root" class="stack"><p role="status">Loading workspace…</p></div>';
@@ -115,6 +124,20 @@ async function load(){const request=++loadVersion;if(!db){app.innerHTML='<div cl
  if(!session){clearExtras();intel.clear();desk.clear();state.data={};state.member=null;state.view='today';authPage();return;}
  let access;
  try{access=await desk.refresh();if(request!==loadVersion)return}catch(err){if(request!==loadVersion)return;clearExtras();intel.clear();desk.clear();state.data={};state.member=null;authPage('Could not open this trade workspace. Check your approved login or retry.');return}
+ if(toolsByView.has(state.view)){
+  if(!access.admin&&!personalViews.includes(state.view)){state.view='today';history.replaceState(null,'',location.pathname+location.search+'#today')}
+  else{
+   workspaceTool?.stop();
+   state.member={role:access.admin?'director':'caller'};state.data={};render();
+   const root=document.querySelector('#ops-root');
+   if(state.view==='practice'){
+     root.innerHTML='<section class="panel stack v-review"><p>Fictional exercise · No changes to Sales Pro</p><div data-lab></div></section>';
+     workspaceTool=rehearsal({root:root.querySelector('[data-lab]'),esc,notify});
+     const panel=root.querySelector('details');if(panel)panel.open=true;
+   }else workspaceTool=toolsByView.get(state.view)({root,db,esc,notify,initial:kitId});
+   kitId=undefined;return;
+  }
+ }
  if(state.view==='january'){
   january?.stop();
   state.member={role:access.admin?'director':'caller'};state.data={};render();
@@ -250,12 +273,14 @@ async function go(view,id,callId){
  if(state.member?.role==='caller'&&!personalViews.includes(view))return;
  if(!allowLeave())return;
  close();clearExtras();intel.clear();kitId=id;state.view=view;state.query='';state.filter='all';
- const hash={january:'#january',conversations:'#conversations',performance:'#performance',today:'#today',money:'#money',trades:'#trades',drafts:'#drafts',evidence:'#evidence',inbox:'#inbox',intelligence:'#enrichment',kit:'#playbook',mailboxes:'#mailboxes',conversion:'#conversion'}[view]||'';
+ const hash={executive:'#executive',commercial:'#commercial',delivery:'#delivery',profile:'#profile',phoneplan:'#phoneplan',practice:'#practice',january:'#january',conversations:'#conversations',performance:'#performance',today:'#today',money:'#money',trades:'#trades',drafts:'#drafts',evidence:'#evidence',inbox:'#inbox',intelligence:'#enrichment',kit:'#playbook',mailboxes:'#mailboxes',conversion:'#conversion'}[view]||'';
  history.replaceState(null,'',location.pathname+location.search+hash);
  try{await load();if(state.view!==view)return;window.scrollTo(0,0);if(callId)await desk.action('detail',callId)}
  catch(err){notify(err.message,true)}
 }
 app.addEventListener('click',async e=>{
+ const link=e.target.closest('[data-profile-firm],[data-commercial-deal]');
+ if(link){e.preventDefault();if(link.dataset.profileFirm)await go('profile',link.dataset.profileFirm);else await go('commercial',link.dataset.commercialDeal);return}
  const talk=e.target.closest('[data-talk-firm]');
  if(talk){e.preventDefault();await go('conversations',talk.dataset.talkFirm);return}
  const navBtn=e.target.closest('[data-nav],[data-open-call]');if(navBtn){e.preventDefault();
@@ -267,6 +292,8 @@ app.addEventListener('click',async e=>{
 app.addEventListener('input',e=>{if(e.target.dataset.filter==='q'){desk.onFilter(e);return;}if(e.target.id==='company-search'){state.query=e.target.value;const a=document.activeElement,caret=a.selectionStart;document.querySelector('#content').innerHTML=body();const input=document.querySelector('#company-search');input.focus();input.setSelectionRange(caret,caret)}});
 app.addEventListener('change',async e=>{if(e.target.dataset.filter){desk.onFilter(e);return;}if(e.target.id==='company-filter'){state.filter=e.target.value;document.querySelector('#content').innerHTML=body()}if(e.target.dataset.stage){try{await modify('aurel_opportunities','update',{stage:e.target.value},e.target.dataset.stage);await load();notify('Stage updated')}catch(x){notify(x.message,true)}}});
 modal.addEventListener('click',async e=>{
+ const link=e.target.closest('[data-profile-firm],[data-commercial-deal]');
+ if(link){e.preventDefault();if(link.dataset.profileFirm)await go('profile',link.dataset.profileFirm);else await go('commercial',link.dataset.commercialDeal);return}
  const talk=e.target.closest('[data-talk-firm]');
  if(talk){e.preventDefault();await go('conversations',talk.dataset.talkFirm);return}
  const play=e.target.closest('[data-open-kit]');if(play){e.preventDefault();await go('kit',play.dataset.openKit);return}const btn=e.target.closest('[data-action]');if(!btn)return;e.preventDefault();try{await action(btn.dataset.action,btn.dataset.id)}catch(x){notify(x.message,true)}});

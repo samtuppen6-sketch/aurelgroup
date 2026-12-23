@@ -54,7 +54,7 @@ export async function finance(root,{api,esc,me,toast,panel,cash,when,link,setDir
   const area=root.querySelector('#money-editor'),rows=entries.filter(e=>e.deal===d.id), invoices=rows.filter(e=>e.kind==='Invoice').map(i=>({...i,balance:Number((Number(i.amount)-sum(rows.filter(x=>x.invoice===i.id),'amount')).toFixed(2))}));
   const available=invoices.filter(x=>x.balance>0);
   area.hidden=false;
-  area.innerHTML=panel(d.title,d.company+' · '+d.owner+' · '+d.stage,`<div class="row"><button data-edit>Edit deal</button><button data-back>Close</button></div>
+  area.innerHTML=panel(d.title,d.company+' · '+d.owner+' · '+d.stage,`<div class="row"><button data-edit>Edit deal</button>${["Lost","Deferred"].includes(d.stage)?"":`<button type="button" data-commercial-deal="${esc(d.id)}">Scope, billing &amp; delivery</button>`}<button data-back>Close</button></div>
    <p>${esc(d.signed_scope||d.next_action||d.outcome||'No notes')} · ${esc(d.source)} · ${esc(d.web_source||'')} ${esc(d.landing_page||'')}</p>
    <p>Expected project margin ${d.direct_gbp==null?'unknown':cash(d.value_gbp-d.direct_gbp)} · ${esc(d.days??'Unknown')} delivery days · Stage age ${days(day,d.stage_changed)} days</p>
    <p>Earned ${cash(d.earned)} · Cost ${cash(d.cost)} · Gross profit ${cash(d.gross)} · Due ${cash(d.outstanding)} · Overdue ${cash(d.overdue)}</p>

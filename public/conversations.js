@@ -179,7 +179,7 @@ export function conversationDesk({root,db,esc,notify,initial}){
     phone=bridge({root:q('phone'),db,firm:id,esc,notify:toast,canImport:()=>!!rec?.canImport('Telephone'),onAudio:f=>rec?.importAudio(f)});
   }
   function render(){
-    root.innerHTML=`<header class="panel stack"><div class="row ops-between">${button('home','‹ Companies')}<small>Internal review · No outreach</small></div>
+    root.innerHTML=`<header class="panel stack"><div class="row ops-between">${button('home','‹ Companies')}<button type="button" data-profile-firm="${esc(firm.firm)}">Company profile</button><small>Internal review · No outreach</small></div>
      <div><h2>${esc(firm.name)}</h2><small>${badge(firm)}</small></div>
      <nav class="cv-tabs" aria-label="Conversation tools">${pages.map((t,i)=>`<button type="button" data-cmd="tab" data-value="${i}" aria-pressed="${i===page}">${t}</button>`).join('')}</nav></header><div data-c="page" class="stack"></div>`;
     if(page===1)mount();else q('page').innerHTML=page===0?brief():work();

@@ -2,7 +2,7 @@ import {performance as weekly} from './performance.js?v=ops3';
 // Aurel Sales Pro. Server functions derive the operator from the authenticated session.
 import {render as review} from './mail.js?v=seq1';
 import {render as research} from './tender.js?v=ops1';
-import {finance} from './finance.js?v=ops1';
+import {finance} from './finance.js?v=run1';
 const when=t=>t?new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}):'—';
 const cash=v=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:2}).format(Number(v||0));
 const pct=(a,b)=>b?Math.round(a*1000/b)/10+'%':'—';
@@ -39,6 +39,7 @@ export function workspace({db,esc,notify,go}){
     <div class="ops-banner"><div><div class="eyebrow">SALES PRO / OPERATIONS</div><h2>${s.held?'All outreach is on hold':'Review channel permissions'}</h2>
     <p>${s.held?'Research, review and internal records remain available. Nothing is released by screening or a date.':'Check clearance and approval before taking any action.'}</p></div><div class="ops-round">${s.held?'Paused':'Check'}</div></div>
     <div class="ops-stats">${tile(s.clear,'Cleared to call','trades')}${tile(s.approved,'Approved emails','mailboxes')}${tile(s.website,'Open enquiries','inbox')}${tile(s.pilot_due,'Pilot checks due','trades')}</div>
+    <div class="row">${sam?'<button class="primary" data-nav="executive">Executive review</button><button data-nav="commercial">Proposals &amp; billing</button>':''}<button data-nav="profile">Company profiles</button><button data-nav="delivery">My delivery</button><button data-nav="practice">Practise a deal</button></div>
     <section class="panel stack" data-pulse>${action('Conversations','See tasks and review notes.','conversations','Open conversations')}</section>
     <div class="grid">${panel('Next actions','Replies, reviews and callbacks',tasks||'<div class="empty">No replies or callbacks are due.</div>')}
     ${panel('Needs attention','', 
