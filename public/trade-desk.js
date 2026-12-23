@@ -129,21 +129,66 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
     <button type="submit" class="btn">Save allocation</button></form></details>`:''}
     ${act('history','Activity history',r.id)}<div id="tp-log"></div></div>`);
  }
+ async function provero(cmd,options={}){
+  if(!admin)throw Error('Director access required.');
+  const {data,error}=await db.rpc('aurel_provero_desk',{arg:{cmd,...options}});
+  if(error||!data)throw Error(error?.message||'Could not verify screening status. Refresh before trying again.');
+  return data;
+ }
+ async function screeningStatus(){
+  const target=document.getElementById('provero-panel');
+  if(!target||!admin)return;
+  try{
+   const s=await provero('status');
+   if(!target.isConnected||!admin)return;
+   target.innerHTML=`<div class="tp-row"><h3>Provero · ${s.active?'Running':'Off'}</h3>${act('screen','Refresh')}</div>
+    <div class="tp-kpi">${metric(s.pilot,'Pilot due')}${metric(s.total,'Pilot + January due')}${metric(s.attempts,'Last run attempts')}</div>
+    <p>${esc(s.event)}. ${s.active?'Approved through '+esc(s.until)+' · '+esc(s.scope==='pilot'?'Pilot only':'Pilot + January')+' · '+esc(s.limit)+' checks maximum.':''}</p>
+    <p>Latest run · ${esc(s.checked)} negative on both registers · ${esc(s.matches)} matches · ${esc(s.pending)} pending · ${esc(s.errors)} unresolved.</p>
+    <p>Only office numbers go to Provero. Reserves, objections and research holds are excluded. Negative results never release outreach. Missing or conflicting results stop the run.</p>
+    ${s.active?act('provero-stop','Stop further checks','','primary'):`
+    <p>${link('Provero API settings','https://api.provero.io/settings')} · ${link('Supabase Edge Function Secrets','https://supabase.com/dashboard/project/kfgjlupwiirmaoatgeid/functions/secrets')}</p>
+    <p>Save the key under <code>PROVERO_API_KEY</code> in Supabase. Never enter it in Sales Pro. Checking setup only verifies key presence. It uses no credits.</p>
+    ${act('provero-probe','Check key setup')} <span id="provero-state" role="status"></span>
+    <details><summary>Approve a capped screening run</summary>
+    <p>Confirm the maximum age of both source registers with Provero first. Leave this off if unknown. The oldest possible source date drives the 28-day limit. Rechecks begin seven days early. While approved, new qualifying numbers and rechecks count towards the same limit.</p>
+    <form data-form="tr-provero">
+      <label>Eligible firms<select name="scope"><option value="pilot">Pilot only</option><option value="active">Pilot and January</option></select></label>
+      <label>Maximum checks including failed attempts<input type="number" min="1" max="1500" value="1" name="limit" required></label>
+      <label>Run through UK date, inclusive<input type="date" min="${esc(s.today)}" max="${esc(s.latest)}" name="until" required></label>
+      <label>Confirmed maximum age in UK calendar days<input type="number" name="age" min="0" max="7" required></label>
+      <label>Supplier confirmation reference and date<input name="basis" minlength="12" maxlength="160" required autocomplete="off" placeholder="Reference only, never enter a key"></label>
+      <label><span><input style="width:auto" name="approved" type="checkbox" required> I authorise sharing these office numbers for screening and using the stated check allowance at the supplier’s rate.</span></label>
+      <button type="submit" class="btn primary">Review limits and cost</button>
+    </form></details>`}
+    <hr>`;
+  }catch{if(target.isConnected)target.textContent='Provero status unavailable. Check access before starting or retrying.'}
+ }
  function screen(){
-  open('Screening desk',`<div class="tp tp-detail"><p>Choose a batch for TPS and CTPS screening. Pilot + January includes the pilot and all qualifying January firms. The full list also includes reserves. Research holds are excluded. Rechecks appear one week before expiry. Sales Pro sends nothing to the supplier.</p>
+  open('Screening desk',`<div class="tp tp-detail"><section id="provero-panel" aria-live="polite">Checking Provero status…</section><h3>Manual file check</h3><p>Choose a batch for TPS and CTPS screening. Pilot + January includes the pilot and all qualifying January firms. The full list also includes reserves. Research holds are excluded. Rechecks appear one week before expiry. Exporting a file sends nothing to the supplier.</p>
    ${act('export','Pilot only','pilot')} ${act('export','Pilot + January','active','primary')} ${act('export','Include reserves','all')} <p>${link('121prodata pricing','https://www.121prodata.co.uk/pricing')} · ${link('Results guide','https://www.121prodata.co.uk/getting-started')}</p>
-   <p>Choose the returned three-column file. Check the column order against the supplier report. Yes means the number is registered. Unknown, conflicting or missing flags block the entire import.</p>
+   <p>For 121prodata only, prepare a three-column file with a separate result for each register. Do not import the raw combined report. Check the column order against the supplier report. Yes means the number is registered. Unknown, conflicting or missing flags block the entire import.</p>
    <form data-form="tr-screen"><label>Results file<input type="file" name="file" accept=".csv,.txt,.tsv" required></label>
    <label>Column order<select name="order" required><option value="">Confirm from the report</option><option value="tps,ctps">Phone, TPS, CTPS</option><option value="ctps,tps">Phone, CTPS, TPS</option></select></label>
    <label>Source register date<input type="date" name="date" required></label>
    <label>Report reference<input name="evidence" minlength="3" maxlength="180" placeholder="Supplier reference or report filename" required></label>
    <button class="btn primary" type="submit">Check results</button></form>
    <p>The server checks dates, objections and assignment. Screening results expire after 28 days. Recheck earlier if the supplier’s data requires it. An objection always overrides a clear result.</p></div>`);
+  return screeningStatus();
  }
  async function action(name,id){
   const r=items.find(x=>x.id===id);
   if(name==='detail'&&r)return detail(r);
   if(name==='screen'&&admin)return screen();
+  if(name==='provero-stop'&&admin){await provero('stop');return screen()}
+  if(name==='provero-probe'&&admin){
+   const out=document.getElementById('provero-state');
+   if(!out)return;
+   out.textContent='Checking server setup…';
+   try{out.textContent=(await provero('probe')).configured?'Key present. No supplier call made.':'Key not configured. No supplier call made.'}
+   catch{out.textContent='Setup check unavailable. Try again later.'}
+   return;
+  }
   if(name==='history'&&r){
    const target=document.getElementById('tp-log'),data=await call('history',{id});
    target.innerHTML=data.map(e=>'<p><b>'+esc(e.actor)+' · '+esc(e.action)+'</b> '+time(e.at_time)+'<br>'+esc([e.detail?.owner,e.detail?.pool,e.detail?.contact_method,e.detail?.pain&&e.detail.pain!=='Unknown'?e.detail.pain:'',e.detail?.note,time(e.detail?.next),e.detail?.amount?money(e.detail.amount):''].filter(Boolean).join(' · '))+'</p>').join('')||'<p>No activity yet.</p>';return;
@@ -180,6 +225,13 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
  }
  async function submit(form,v){
   const kind=form.dataset.form;
+  if(kind==='tr-provero'){
+   if(!admin||v.approved!=='on'||!['active','pilot'].includes(v.scope)||!v.age||!v.limit||!v.until||v.basis.trim().length<12)throw Error('Complete all screening checks first.');
+   const amount=(Math.ceil(Number(v.limit)*0.4)/100).toFixed(2);
+   if(!confirm('Start paid Provero screening for '+(v.scope==='pilot'?'the pilot':'the pilot and January')+' now? Up to '+v.limit+' checks through '+v.until+' including new firms and renewals. Estimated usage up to £'+amount+' at £0.004 each before VAT. Check your current price. No automatic top-up is requested by Sales Pro.'))return;
+   await provero('start',{scope:v.scope,until:v.until,age:Number(v.age),basis:v.basis.trim(),limit:Number(v.limit),approved:true});
+   return screen();
+  }
   if(kind==='tr-screen'){
    if(!admin||!v.file||v.file.size>1048576)throw Error('Select a valid small results file.');
    const rows=parseScreen(await v.file.text(),v.order),hits=rows.filter(x=>x.tps||x.ctps).length;

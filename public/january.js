@@ -114,10 +114,49 @@ export function januaryReview({root,db,esc,notify,safeUrl}){
        ${n.state==='Draft'&&admin()?decision({cmd:'note_review',id:n.id,revision:n.revision},'Review note for internal use'):''}
      </article>`).join('')||help('There are no current notes for this company.')}`}`;
  }
+ async function prep(){
+   const node=get('[data-child]');
+   node.innerHTML='<p role="status">Checking access to review notes…</p>';
+   try{
+     const {data:reply,error}=await db.rpc('aurel_january_check_notes',{});
+     if(!live()||!node.isConnected||tab!=='Review list')return;
+     if(error||!Array.isArray(reply?.items)||reply.operator!==data.operator)throw Error();
+     const visible=reply.items.filter(x=>(admin()||x.owner===data.operator)&&(x.topic==='hold'||(admin()&&x.topic==='inbox')));
+     const holds=visible.filter(x=>x.topic==='hold'), inbox=visible.filter(x=>x.topic==='inbox');
+     const statuses={new_publication:'New evidence to recheck',restricted_or_review:'Restricted or uncertain',previous_routing_failure:'Prior routing failure',no_match:'No verified inbox'};
+     const row=x=>{
+       const record=data.cases.find(f=>f.reg===x.reg&&f.cohort!=='Other'&&f.revision!=null);
+       return `<details class="jan-review"><summary>${esc(x.name)} · ${esc(x.owner)}${x.alt?' · Alternative role':''}</summary>
+       <p>${esc(x.reg)} · ${esc(x.role||statuses[x.state]||'Check evidence')}</p>
+       <p>${esc(x.finding)}</p>${x.source_note?help(x.source_note):''}
+       ${x.next_step?'<p><strong>Check next</strong> '+esc(x.next_step)+'</p>':''}
+       ${x.review_step?help(x.review_step):''}
+       ${x.recheck?help('Earliest intake review · '+time(x.recheck)+'. Verify the source again when eligible.'):''}
+       <div class="row">${link('Publication',x.source)}${link('Supporting source',x.support)}${link('Additional evidence',x.extra_source)}${link('Register','https://find-and-update.company-information.service.gov.uk/company/'+encodeURIComponent(x.reg))}</div>
+       ${record&&x.topic==='hold'?'<button type="button" data-review-firm="'+esc(record.firm)+'">Open company review</button>':''}</details>`;
+     };
+     const group=(title,rows)=>rows.length?`<article class="ops-capacity"><h3>${esc(title)} · ${rows.length}</h3>${rows.map(row).join('')}</article>`:'';
+     const dates=[...new Set(holds.filter(x=>x.due).map(x=>x.due))].sort();
+     node.innerHTML=`<section class="panel stack"><h2>Held companies · ${holds.length}</h2>
+       <p>Internal research only. Check the recipient, the privacy notice, the reason for contact and any objections. No entry on this list authorises contact. The dates are review deadlines.</p>
+       ${dates.map(d=>group(stamp(d),holds.filter(x=>x.due===d))).join('')}
+       ${group('Evidence gaps',holds.filter(x=>x.reason==='Evidence gap'))}
+       ${group('Trading checks',holds.filter(x=>x.reason==='Trading check'))}
+       ${inbox.length?`<h2>Inbox research · ${inbox.length}</h2><p>Research snapshot from ${stamp(inbox[0].observed)}. These notes do not populate contact fields or override intake rules.</p>
+        ${Object.entries(statuses).map(([code,label])=>group(label,inbox.filter(x=>x.state===code))).join('')}`:''}
+       <details class="jan-review"><summary>Internal launch test plan</summary>
+       <ol><li>Both partners enrol in two-factor authentication and check recovery. Confirm that the caller can access only assigned work.</li>
+       <li>Use owned test accounts with separate approval. Inspect SPF, DKIM and DMARC results and confirm the correct sender, one privacy link and one opt-out.</li>
+       <li>Use separate test threads for a reply, an opt-out and a booking. Confirm later follow-ups stop. Check the mailbox and calendar manually and confirm the CRM booking time.</li>
+       <li>Test recovery in isolation with sending, scheduling and paid integrations disabled. Verify objections and ownership survive. Record recovery time and review retention.</li>
+       <li>Check an authorised pilot against TPS, CTPS and objections. Confirm withheld records stay blocked. Get a separate launch decision before any prospect contact.</li></ol></details>
+     </section>`;
+   }catch{if(node.isConnected&&live())node.innerHTML='<p role="alert">Review notes unavailable. Refresh and check your sign-in.</p>'}
+ }
  function render(){
    if(!live())return;
    reset();
-   const tabs=['Departments','Firms',...(admin()?['Comparison']:[])];
+   const tabs=['Departments','Firms','Review list',...(admin()?['Comparison']:[])];
    const stat=(value,label)=>'<div class="ops-stat"><strong>'+esc(value)+'</strong>'+esc(label)+'</div>';
    const current=data.cases.find(c=>c.firm===selected);
    root.innerHTML=`<div class="ops-banner"><div><div class="eyebrow">January 2027 · ${esc(data.operator)}</div>
@@ -125,6 +164,7 @@ export function januaryReview({root,db,esc,notify,safeUrl}){
      <div class="ops-stats">${stat(data.actions.filter(a=>a.decision!=='Reviewed').length,'Checks to review')}${stat(data.cases.length,'Firms in view')}${stat(data.facts.filter(f=>f.status==='Pending').length,'Pending facts')}${stat(data.notes.filter(n=>n.state==='Draft').length,'Draft notes')}</div>
      <div class="row ops-between"><div class="row jan-tabs">${tabs.map(t=>`<button data-jan="${t}" aria-pressed="${t===tab}">${t}</button>`).join('')}</div><button data-reload>${tab==='Conversation'?'Back to company':'Refresh'}</button></div>
      ${tab==='Departments'?departments():tab==='Firms'?firms():'<div data-child class="stack"></div>'}`;
+   if(tab==='Review list')void prep();
    if(tab==='Comparison'&&admin())child=trial({root:get('[data-child]'),request,esc,safeUrl,notify:notifyLive});
    if(tab==='Conversation'&&current&&current.cohort!=='Other'&&current.revision!=null){
      const firm=current.firm;
@@ -146,8 +186,9 @@ export function januaryReview({root,db,esc,notify,safeUrl}){
    render();
  });
  on('click',e=>{
-   const btn=e.target.closest('[data-jan],[data-conversation],[data-reload]');
+   const btn=e.target.closest('[data-jan],[data-conversation],[data-reload],[data-review-firm]');
    if(!btn||!leave())return;
+   if(btn.matches('[data-review-firm]')&&data.cases.some(c=>c.firm===btn.dataset.reviewFirm)){selected=btn.dataset.reviewFirm;cohort='';tab='Firms';render();return}
    if(btn.matches('[data-conversation]')){tab='Conversation';render();return}
    const reload=btn.matches('[data-reload]')||tab==='Conversation';
    tab=btn.dataset.jan||(tab==='Conversation'?'Firms':tab);

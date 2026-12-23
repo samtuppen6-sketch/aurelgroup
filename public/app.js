@@ -6,7 +6,7 @@ import {phonePlan} from './phone-plan.js?v=run1';
 import {rehearsal} from './rehearsal.js?v=run1';
 const toolsByView=new Map(Object.entries({commercial,delivery,executive,profile,phoneplan:phonePlan,practice:rehearsal}));
 let workspaceTool;
-import {januaryReview} from './january.js?v=con1';
+import {januaryReview} from './january.js?v=prov1';
 import {conversationDesk} from './conversations.js?v=run1';
 import {workspace} from './operations.js?v=run1';
 const opViews=['today','inbox','drafts','evidence','money','performance'];
@@ -15,7 +15,7 @@ import {salesKit} from './sales-kit.js?v=20261221d';
 import {conversion} from './conversion.js?v=20261221d';
 import {maildesk} from './maildesk.js?v=seq1';
 import {intelligence} from './intelligence.js?v=ops1';
-import {tradeDesk} from './trade-desk.js?v=run1';
+import {tradeDesk} from './trade-desk.js?v=prov1';
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.112.3';
 
 const config=window.AUREL_CONFIG||{};
