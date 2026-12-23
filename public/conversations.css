@@ -1,0 +1,35 @@
+#ops-root .cv-start{background:#123446;color:#fff;border-radius:15px;padding:clamp(18px,3vw,32px)}
+#ops-root .cv-start h2{font-size:clamp(22px,2vw,28px);letter-spacing:-.035em;color:#fff}
+#ops-root .cv-start .eyebrow{color:#92e5ce}
+#ops-root .cv-start p{color:#e1eaee;max-width:72ch}
+#ops-root .cv-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:5px}
+#ops-root .cv-metrics>div{border-top:1px solid #ffffff40;padding-top:9px;color:#cee0e7;font-size:13px}
+#ops-root .cv-metrics strong{font-size:26px;display:block;font-variant-numeric:tabular-nums;color:white}
+#ops-root .cv-search{flex:1 1 18rem;max-width:35rem}
+#ops-root .cv-list{display:grid;gap:7px}
+#ops-root button.cv-firm{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:12px;padding:14px;line-height:1.65;border-color:#dfe8eb}
+#ops-root button.cv-firm b{font-size:14px}
+#ops-root button.cv-firm small{display:block;font-weight:400}
+#ops-root button.cv-firm:hover{background:#f5f9f9}
+#ops-root .cv-tag{color:#125d57;flex-shrink:0;max-width:45%}
+#ops-root .cv-tabs{display:flex;flex-wrap:wrap;gap:6px}
+#ops-root .cv-tabs button[aria-pressed=true]{background:#123446;color:white;border-color:#123446}
+#ops-root .cv-focus{background:#f2f8f7;border-radius:9px;border-left:3px solid #0c796e;padding:16px}
+#ops-root .cv-card{padding:0;margin:0;border:0}
+#ops-root .cv-card[open]>summary{background:#edf4f6}
+#ops-root .cv-card>.stack,#ops-root [data-v=capture] details[open]{padding:15px 10px}
+#ops-root [data-v=capture] details[open]{display:grid;gap:10px}
+#ops-root .v-review [type=checkbox]{width:18px;min-height:18px;align-self:flex-start}
+#ops-root .v-review fieldset{min-inline-size:0}
+#ops-root .v-review .v-stop{background:#8a2335;color:#fff;border-color:#741c30}
+#ops-root .v-review output{padding:12px;background:#eef6f6;border-radius:8px}
+#ops-root .v-review textarea{overflow-wrap:anywhere}
+#ops-root .v-review fieldset[data-c=sources]{max-height:320px;overflow:auto}
+@media(max-width:700px){
+ #ops-root .cv-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #ops-root .cv-tabs button{flex:1 1 7rem;padding-inline:6px}
+ #ops-root button.cv-firm{flex-direction:column;align-items:flex-start;gap:4px}
+ #ops-root .cv-tag{max-width:100%}
+ #ops-root .v-review fieldset{padding:10px}
+ #ops-root .panel.v-review{padding:13px}
+}

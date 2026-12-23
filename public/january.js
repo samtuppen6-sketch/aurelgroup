@@ -1,5 +1,5 @@
 // Private decision records only. Identity and permissions are checked again by the RPC.
-import {voice} from './voice.js?v=jan1';
+import {voice} from './voice.js?v=con1';
 import {trial} from './trial.js?v=jan1';
 
 const labels={summary:'Summary',findings:'Evidence',questions:'Questions',solutions:'Possible improvements',price:'Internal fee guide',nextSteps:'Next actions',followup:'Held follow-up'};
@@ -94,7 +94,7 @@ export function januaryReview({root,db,esc,notify,safeUrl}){
      <label>Source for the responsible role<input name="role_url" type="url" maxlength="1000" placeholder="https://"></label>
      <label class="jan-tick"><input type="checkbox" name="confirmed"> I checked the identity, one current business reason, role, published company route and restrictions.</label>
      ${v.trading_name&&!c.alias?'<label class="jan-tick"><input type="checkbox" name="accept_alias"> I checked the trading name '+esc(v.trading_name)+' against this entity. Use it for employer matching only.</label>':''}`;
-   return `<div class="ops-item"><div><h2>${esc(c.name)}</h2>${help([c.reg,c.cohort,c.owner||'Unassigned',c.gate].join(' · '))}</div>${extra?'<span class="pill">Evidence only</span>':'<button type="button" data-conversation>Review a conversation</button>'}</div>
+   return `<div class="ops-item"><div><h2>${esc(c.name)}</h2>${help([c.reg,c.cohort,c.owner||'Unassigned',c.gate].join(' · '))}</div>${extra?'<span class="pill">Evidence only</span>':`<div class="row"><button type="button" data-conversation>Review a conversation</button><button type="button" data-talk-firm="${esc(c.firm)}">Open history &amp; drafts</button></div>`}</div>
      ${extra?help('Outside A–E. Check the employer or supplier identity, publication and date before accepting a fact.'):`<div class="ops-capacity"><h3>${esc(v.role||'Role to establish')}</h3><p>${esc(v.finding||'No reviewed finding yet.')}</p><p>${esc(v.next_step)}</p>
        ${help([c.registry_state||'Register unchecked',String(c.director_count??'Unknown')+' directors'].join(' · '))}
        ${help([c.route||'Check route',...(c.signals||[]).map(x=>x.replaceAll('_',' ')),c.commercial_date?'Event '+stamp(c.commercial_date):'',c.registry_checked?'Register checked '+stamp(c.registry_checked):''].filter(Boolean).join(' · '))}

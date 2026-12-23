@@ -94,6 +94,7 @@ export function tradeDesk({db,esc,safeUrl,money,date,notify,open,close,modalBody
    ${r.office?'<p>'+esc(r.office)+' '+link('Office evidence',r.office_url)+'</p>':''}
    <p>${esc(r.sales_note||'No reliable annual sales figure located.')} ${link('Accounts',r.sales_url)}</p>
    <p class="tp-box">${r.tender_check?`<b>${esc(r.tender_check.tier.replaceAll("_"," "))} · ${r.tender_check.claim_ok?"Signed work":"Do not imply a win"}</b><br>`:""}${esc(r.signal)}</p>
+   <button class="btn" type="button" data-talk-firm="${esc(r.id)}">Conversations &amp; follow-ups</button>
    <button class="btn" type="button" data-open-kit="${esc(r.id)}">Open playbook, review &amp; proposal</button>
    <p><b>Ask for ${esc(r.role.toLowerCase())}</b></p>
    <p>“Hi, it’s ${esc(me)} from Aurel Group. We help businesses sort out recurring problems that take up time or hold up payment. Have you got a moment?”</p>

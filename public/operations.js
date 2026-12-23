@@ -39,6 +39,7 @@ export function workspace({db,esc,notify,go}){
     <div class="ops-banner"><div><div class="eyebrow">SALES PRO / OPERATIONS</div><h2>${s.held?'All outreach is on hold':'Review channel permissions'}</h2>
     <p>${s.held?'Research, review and internal records remain available. Nothing is released by screening or a date.':'Check clearance and approval before taking any action.'}</p></div><div class="ops-round">${s.held?'Paused':'Check'}</div></div>
     <div class="ops-stats">${tile(s.clear,'Cleared to call','trades')}${tile(s.approved,'Approved emails','mailboxes')}${tile(s.website,'Open enquiries','inbox')}${tile(s.pilot_due,'Pilot checks due','trades')}</div>
+    <section class="panel stack" data-pulse>${action('Conversations','See tasks and review notes.','conversations','Open conversations')}</section>
     <div class="grid">${panel('Next actions','Replies, reviews and callbacks',tasks||'<div class="empty">No replies or callbacks are due.</div>')}
     ${panel('Needs attention','', 
      action('Website enquiries',s.web_overdue+' overdue'+(sam?(!s.web_status?.enabled?' · Connection pending':s.web_status.issue?' · Check sync':' · Last sync '+when(s.web_status.last_ok)):''),'inbox','Open inbox')+
@@ -50,6 +51,15 @@ export function workspace({db,esc,notify,go}){
     ${sam?`<div class="ops-stats">${tile(s.reviews,'Reviews held · 7 days','conversion')}${tile(w.replies,'Replies · 7 days','mailboxes')}${tile(cash(s.signed),'Signed · 7 days','money')}${tile(cash(s.cash),'Collected · 7 days','money')}</div>
      <div class="grid">${panel('Admin checks','These lists are for internal review only.',`<div class="ops-item"><strong>${s.old_tasks} older tasks unchecked</strong><button data-review="tasks">Triage</button></div><div class="ops-item"><strong>${s.privacy_due} privacy reviews due</strong><button data-review="privacy">Check records</button></div><p class="muted">Last 7 days · ${w.sent} sent · ${w.optouts} opt-outs · ${w.bounces} bounced. ${w.issues} unresolved issues. Oldest scan ${when(w.oldest_scan)}.</p>`)}
      ${panel('Data sources · 24 hours','Activity is measured separately from useful results.',`<div><b>Website checks</b><p>${c.checked||0} checks · ${c.errors||0} errors (${pct(c.errors,c.checked)}) · ${c.added||0} additions · ${c.signals||0} signals</p></div>`+s.feeds.map(x=>`<div><b>${esc(({ft:'Find a Tender',cf:'Contracts Finder',vacancies:'Vacancies'})[x.feed]||x.feed)}</b><p>${esc(x.scanned)} scanned · ${esc(x.linked)} linked · ${when(x.last)}</p></div>`).join(''))}</div><div id="internal-checks"></div>`:''}`;
+   // Keep the rest of Today available even if review totals cannot be loaded.
+   const pulse=root.querySelector('[data-pulse]');
+   if(pulse)void (async()=>{
+    try{
+     const {data:r,error}=await db.rpc('aurel_conversations',{arg:{cmd:'pulse'}});
+     if(error||![r.due,r.notes,r.drafts].every(Number.isSafeInteger))throw Error();
+     if(live()&&pulse.isConnected)pulse.innerHTML=action('Conversations',r.due+' tasks due · '+r.notes+' notes and '+r.drafts+' drafts awaiting review','conversations','Open conversations');
+    }catch{if(live()&&pulse.isConnected)pulse.innerHTML=action('Conversations','Review totals unavailable. Check your workspace.','conversations','Open conversations')}
+   })();
    root.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>checked(b,()=>audit(b.dataset.review,0)));
   }
   async function audit(mode,offset){

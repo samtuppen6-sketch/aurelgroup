@@ -169,3 +169,116 @@ test('Only a checked job-sheet detail tailors the held follow-up',async()=>{
  assert.match(note.followup,/sign-off available to the office/);
  assert.doesNotMatch(note.followup,/£|Customer:|signed job sheet/);
 });
+
+test('Conflicting statements, decimal amounts, unknown speakers and explicit commitments',async()=>{
+ const t=[
+   'Customer: Our invoices have been delayed recently.',
+   'Customer: Correction, we fixed the invoices last month.',
+   'Neil Scanlan: You must struggle with paperwork.',
+   'Customer: Our schedules run smoothly.',
+   'Customer: We spend 1.5 hours rekeying forms every day.',
+   '[00:13:00] Speaker 2: The office keeps losing quotes.',
+   '[00:13:44] Customer: I will check the job sheets by Friday.'
+ ].join('\n');
+ const {hits}=await analyse(t,signal());
+ assert.deepEqual(hits.map(r=>r.tag),['admin','quotes','action']);
+ assert.ok(hits[0].quote.includes('1.5 hours'));
+ assert.equal(hits[1].stamp,'00:13:00');
+ assert.equal(hits[1].verifySpeaker,true);
+ assert.throws(()=>draft('Example',hits));
+ const body=draft('Example',hits.map(h=>({...h,speakerConfirmed:true})));
+ assert.match(body.nextSteps,/by Friday/);
+ assert.match(body.nextSteps,/00:13:44/);
+ assert.match(body.followup,/entered again/);
+ assert.doesNotMatch(body.findings,/invoices|must struggle/);
+ for(const text of ['I do not want you to record this.','Please stop the recording now.','I withdraw my permission.','Take us off the list.','Do not transcribe the rest.']){
+   const result=await analyse(t+'\nClient: '+text,signal());
+   assert.ok(result.hold);assert.deepEqual(result.hits,[]);
+ }
+});
+
+test('Meet and Telephone imports require a specific channel and clean consent. Switching or revocation clears linked state',()=>{
+ const fields={},handlers={};
+ let resets=0;
+ const root={
+   set innerHTML(html){for(const m of html.matchAll(/data-v="([^"]+)"/g)){
+     const v=m[1];fields[v]={dataset:{v},value:'',checked:false,disabled:false,replaceChildren(){},pause(){},load(){},removeAttribute(){}};
+   }},
+   querySelector:s=>fields[s.split('"')[1]],replaceChildren(){},addEventListener(t,fn){handlers[t]=fn}
+ };
+ const set=(k,v)=>{fields[k][typeof v==='boolean'?'checked':'value']=v;handlers.input({target:fields[k]});};
+ globalThis.window=new EventTarget();
+ globalThis.confirm=()=>false;
+ const c=voice({root,company:'Demo',esc:s=>s,save:()=>assert.fail(),onReset:()=>resets++});
+ const file=new File(['audio mock'],'demo.wav',{type:'audio/wav'});
+ try{
+   assert.equal(c.canImport('Meet'),false);
+   assert.equal(c.importAudio(file),false);
+   assert.equal(c.importText('Forbidden'),false);
+   set('method','Meet');set('mode','audio');set('notice',true);set('basis','Test basis, purpose, notice and agreement');
+   assert.equal(c.importText('No consent'),false);
+   set('consent',true);
+   assert.equal(c.canImport('Meet'),true);assert.equal(c.importAudio(file),false);
+   assert.equal(c.importText('Customer: Quotes take too long.'),true);
+   set('summary','Sample draft');
+   assert.equal(c.importText('Replacement declined'),false);
+   assert.match(fields.text.value,/Quotes/);
+   globalThis.confirm=()=>true;
+   assert.equal(c.importText('Replacement accepted'),true);
+   assert.equal(fields.summary.value,'');
+   const before=resets;
+   set('notice',false);
+   assert.equal(resets,before+1);
+   assert.equal(fields.text.value,'');assert.equal(c.canImport('Meet'),false);
+   set('method','Telephone');set('notice',true);set('consent',true);
+   assert.equal(c.importText('Wrong channel'),false);
+   assert.equal(c.importAudio(new File(['invalid'],'bad.txt')),false);
+   assert.equal(c.importAudio(file),true);
+   assert.ok(!fields.preview.hidden);
+   set('consent',false);
+   assert.ok(fields.preview.hidden);
+   assert.equal(c.canImport('Telephone'),false);
+   c.stop();
+   assert.equal(c.importAudio(file),false);
+ }finally{c.stop();delete globalThis.window;delete globalThis.confirm;}
+});
+
+test('Local speech fallback requires installed, track-capable desktop recognition and never falls back to a microphone',async()=>{
+ const {speechTrack}=await import('../public/voice.js');
+ let calls=0,closed=0,current,mode='ok',started;
+ const file=new File(['fake'],'demo.wav');
+ const controller=new AbortController();
+ globalThis.SpeechRecognition=class {
+   static available(opts){assert.ok(opts.processLocally);return mode==='missing'?'downloadable':'available';}
+   get processLocally(){return this.local}
+   set processLocally(v){this.local=v}
+   start(streamTrack){
+     assert.equal(streamTrack,current);
+     assert.equal(this.processLocally,true);
+     calls++;
+     queueMicrotask(()=>{this.onstart?.();if(mode==='cancel')controller.abort()});
+   }
+   stop(){
+     const final=Object.assign([{transcript:'Test only.'}],{isFinal:true});
+     this.onresult({resultIndex:0,results:[final]});this.onend();
+   }
+   abort(){}
+ };
+ globalThis.AudioContext=class{
+   async resume(){this.state='running'}
+   async decodeAudioData(){return {duration:2,numberOfChannels:1}}
+   createMediaStreamDestination(){current=track('audio');return {stream:stream(current)}}
+   createBufferSource(){return {connect(){},disconnect(){},start(){started=true;queueMicrotask(()=>this.onended?.())},stop(){}}}
+   async close(){closed++}
+ };
+ try{
+   navigator.userAgentData={mobile:true,brands:[{brand:'Chromium',version:'142'}],platform:'Windows'};
+   await assert.rejects(speechTrack(file,signal()));assert.equal(calls,0);
+   navigator.userAgentData.mobile=false;mode='missing';
+   await assert.rejects(speechTrack(file,signal()));assert.equal(calls,0);
+   mode='ok';assert.equal(await speechTrack(file,signal()),'Test only.');
+   assert.equal(started,true);assert.equal(current.readyState,'ended');
+   mode='cancel';await assert.rejects(speechTrack(file,controller.signal));
+   assert.equal(current.readyState,'ended');assert.equal(calls,2);assert.equal(closed,4);
+ }finally{delete navigator.userAgentData;delete globalThis.SpeechRecognition;delete globalThis.AudioContext;}
+});
