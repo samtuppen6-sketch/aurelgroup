@@ -1,0 +1,37 @@
+.v-review{display:grid;gap:16px;min-width:0;overflow-wrap:anywhere;color:#1d3447}
+.v-review h3{margin:6px 0;font-size:19px}
+.v-review p,.v-review small{line-height:1.55;color:#536679}
+.v-review p{margin:3px 0}
+.v-review [hidden]{display:none!important}
+.v-review fieldset{display:grid;min-width:0;margin:0;padding:15px;gap:12px;border:1px solid #d8e1e8;border-radius:12px;background:#fff}
+.v-review legend{font-weight:750;padding:0 6px}
+.v-review label{display:grid;gap:6px;line-height:1.45;font-size:13px;font-weight:600;min-width:0}
+.v-review textarea,.v-review select,.v-review input[type=file]{padding:10px;border:1px solid #c9d5df;background:#fff;border-radius:7px;min-width:0;width:100%;max-width:100%;font:inherit;color:#182434;font-weight:400;resize:vertical}
+.v-review textarea:disabled,.v-review select:disabled,.v-review input:disabled{background:#f2f4f7;color:#647585}
+.v-review .v-check{display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-weight:500}
+.v-review input[type=checkbox]{height:17px;width:17px;margin:1px 0 0;accent-color:#204d62;flex:none}
+.v-review .v-row,.v-review .v-hit{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.v-review .v-hit{padding:12px 0;border-bottom:1px solid #e0e7ed}
+.v-review .v-hit label{flex:1 1 220px}
+.v-review .v-live{position:sticky;top:8px;z-index:2;background:#eff5f7;padding:10px;border-radius:8px}
+.v-review .v-live strong{flex:1 1 200px;line-height:1.5;font-size:13px}
+.v-review .v-stop{background:#842f40;color:white}
+.v-review .v-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:14px}
+.v-review .v-grid label:last-child{grid-column:1/-1}
+.v-review audio{max-width:100%;margin-bottom:8px}
+.v-review [data-v=hits]{max-height:420px;overflow:auto}
+.v-review [data-v=builder] button{margin-top:12px}
+.v-review .btn{white-space:normal;justify-self:start}
+@media(max-width:560px){.v-review fieldset{padding:10px}.v-review .btn{width:100%}.v-review .v-live{position:static}.v-review .v-hit .btn{width:auto}}
+#ops-root .v-review .v-check{flex-direction:row;align-items:flex-start}
+#ops-root .v-review .v-stop{background:#842f40;color:white}
+#ops-root .jan-tabs [aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+#ops-root .jan-dept{padding:14px;border:1px solid var(--edge);border-radius:12px}
+#ops-root .jan-dept strong{color:var(--t);font-size:24px;font-variant-numeric:tabular-nums}
+#ops-root .jan-review{border-top:1px solid var(--edge);padding-top:14px}
+#ops-root .jan-body{max-height:24rem;overflow:auto;padding:14px;background:var(--shade);border-radius:10px}
+#ops-root .jan-tick{display:flex;flex-direction:row;align-items:flex-start;gap:10px}
+#ops-root .jan-tick input{width:17px;height:17px;flex:none}
+#ops-root .jan-dept,#ops-root .jan-review,#ops-root [data-firm],#ops-root [data-group]{min-width:0;max-width:100%;overflow-wrap:anywhere}
+#ops-root .jan-dept h3{margin:6px 0 10px}
+#ops-root .jan-review summary,#ops-root .jan-dept summary{cursor:pointer}
